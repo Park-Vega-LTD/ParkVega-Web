@@ -58,18 +58,30 @@ const WHY: { icon: LucideIcon; title: string; text: string }[] = [
 
 export function WhyParkVega() {
   return (
-    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
-      <SectionHeading eyebrow="Why Park Vega" title="One ticket. A whole day of fun." />
-      <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {WHY.map(({ icon: Icon, title, text }, i) => (
-          <div key={title} data-reveal style={stagger(i)} className={`group rounded-3xl border border-border bg-card p-6 ${CARD_HOVER}`}>
-            <span className="grid size-12 place-items-center rounded-2xl bg-ocean-soft text-primary-ink transition-[rotate,scale,background-color] duration-300 group-hover:-rotate-6 group-hover:scale-110 group-hover:bg-primary/20">
-              <Icon className="size-6" />
-            </span>
-            <h3 className="mt-5 text-lg font-semibold">{title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
-          </div>
-        ))}
+    <section className="bg-ocean-soft/40 py-16 sm:py-20">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <SectionHeading eyebrow="Why Park Vega" title="One ticket. A whole day of fun." />
+        <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {WHY.map(({ icon: Icon, title, text }, i) => (
+            <div
+              key={title}
+              data-reveal
+              style={stagger(i)}
+              className={`group relative overflow-hidden rounded-3xl border border-border bg-card p-6 ${CARD_HOVER}`}
+            >
+              {/* top accent bar */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-1 rounded-t-3xl bg-gradient-to-r from-primary to-secondary opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+              />
+              <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary-ink transition-[rotate,scale,background-color] duration-300 group-hover:-rotate-6 group-hover:scale-110 group-hover:bg-primary/20">
+                <Icon className="size-7" />
+              </span>
+              <h3 className="mt-5 text-lg font-bold">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

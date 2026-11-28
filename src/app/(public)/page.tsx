@@ -140,8 +140,8 @@ export default async function HomePage() {
 
       <Billboard fromPrice={fromPrice} settings={settings} heroImages={heroImages} />
       <WhyParkVega />
-      <AttractionsSection items={attractionHighlights} />
       <ServicesSection photos={servicePhotos} />
+      <AttractionsSection items={attractionHighlights} />
       <VideosSection block={blocks.videos} backdrop={videosBackdrop} />
       <VisitorInfoCards fromPrice={fromPrice} />
       <PlanYourVisitSection fromPrice={fromPrice} hours={settings} block={blocks["plan-visit"]} />
