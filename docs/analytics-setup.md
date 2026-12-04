@@ -1,4 +1,4 @@
-# Analytics setup (Phase 1: GTM, GA4, Clarity, Search Console, consent)
+# Analytics setup (GTM, GA4, Google Ads, Clarity, Search Console, consent)
 
 The site loads nothing third-party until a visitor accepts the cookie banner.
 After that it loads Google Tag Manager (analytics or advertising allowed) and
@@ -157,6 +157,38 @@ marked **Estimate**).
   payment page does not start a new session credited to the gateway).
 - Link Search Console (Admin → Product links).
 
+## Google Ads (the "Google pixel")
+
+Park Vega advertises on Google only. **No Meta (Facebook) Pixel is used**; do
+not add one to GTM.
+
+1. Site env: set `NEXT_PUBLIC_GOOGLE_ADS_ID=AW-…` (Google Ads → Tools → Data
+   manager → Google tag, or any conversion action's tag setup) and raise
+   `NEXT_PUBLIC_CONSENT_VERSION` by one. The cookie banner then shows an
+   "Advertising" choice, and GTM also loads for visitors who allow only that.
+2. GTM container, two tags:
+   - **Conversion Linker**. Trigger: Initialization - All Pages. Keeps the
+     `gclid` from the ad click in a first-party `_gcl_*` cookie.
+   - **Google tag** with tag id `AW-…` (Google Ads remarketing: builds
+     "visited the site" audiences). Trigger: `CE - pv_page_view`.
+     Configuration parameters: `page_location` = `{{DLV - page_location}}`,
+     `page_referrer` = `{{DLV - page_referrer}}`.
+   - Consent settings on both: require `ad_storage`. Visitors who did not
+     allow advertising send nothing to Google Ads.
+3. **Conversions come from GA4, not a browser tag.** Ticket purchases are
+   only reported after Flutterwave confirms the money (see "Server-side
+   purchase events"), so a browser conversion tag would count abandoned or
+   failed payments. Instead:
+   - Google Ads → Tools → Data manager → link the GA4 property.
+   - Goals → Conversions → New → Import → Google Analytics 4 → choose
+     `purchase` (primary, value from the event) and optionally
+     `generate_lead` and `contact_whatsapp` (secondary).
+   - Purchases that came from an ad click then show in Google Ads, with the
+     ticket value, usually within a day.
+4. Auto-tagging stays on in Google Ads (Admin → Account settings). The site
+   already keeps `gclid`, `gbraid` and `wbraid` in redacted URLs and uses them
+   for the "Where bookings come from" channel report.
+
 ## Microsoft Clarity
 
 - Settings → Masking: **Strict**.
@@ -182,8 +214,8 @@ Then submit `https://parkvega.com/sitemap.xml`.
   first-party, 12 months, `SameSite=Lax`.
 - "Reject all" and "Accept all" are equally prominent; "Cookie settings" in the
   footer reopens the choice. Withdrawing consent deletes `_ga*`, `_gid`,
-  `_gat*`, `_clck`, `_clsk`, `pv_ft`, `pv_lt` (and `_fbp`, `_fbc`, `_gcl_*`
-  for advertising) and reloads the page.
+  `_gat*`, `_clck`, `_clsk`, `pv_ft`, `pv_lt` (and `_gcl_*` for
+  advertising) and reloads the page.
 - Raise `NEXT_PUBLIC_CONSENT_VERSION` to ask everyone again.
 - The site still needs a written privacy and cookie notice page; the banner
   should link to it once it exists.

@@ -10,12 +10,12 @@ import type { ConsentChoice } from "@/lib/analytics/consent";
 import { useConsent } from "./consent-provider";
 
 /**
- * Ad measurement is only offered once an ad platform is configured, so
- * visitors are never asked to allow something the site does not use. When the
- * Meta Pixel is added, raise NEXT_PUBLIC_CONSENT_VERSION so everyone is asked
- * again with the new option.
+ * Ad measurement is only offered once Google Ads is configured, so visitors
+ * are never asked to allow something the site does not use. When the Google
+ * Ads id is first set, raise NEXT_PUBLIC_CONSENT_VERSION so everyone is asked
+ * again with the new option. The site uses no Meta (Facebook) Pixel.
  */
-const MARKETING_IN_USE = Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID);
+const MARKETING_IN_USE = /^AW-\d+$/.test(process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? "");
 
 /**
  * Cookie choice panel. Shown until the visitor decides, and again from the
@@ -84,7 +84,7 @@ function ConsentPanel() {
             <CategoryRow
               id="consent-marketing"
               title="Advertising"
-              description="Lets ad platforms such as Meta measure which adverts lead to bookings."
+              description="Lets Google Ads measure which adverts lead to bookings and show our adverts to past visitors."
               checked={draft.marketing}
               onChange={(marketing) => setDraft((d) => ({ ...d, marketing }))}
             />

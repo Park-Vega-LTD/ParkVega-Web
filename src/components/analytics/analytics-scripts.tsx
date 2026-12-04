@@ -19,7 +19,7 @@ const CLARITY_ID = /^[a-z0-9]+$/i.test(process.env.NEXT_PUBLIC_CLARITY_ID ?? "")
 
 /**
  * Third-party measurement, loaded only after the visitor allows it:
- *  - Google Tag Manager (which carries GA4, and later the Meta Pixel) once
+ *  - Google Tag Manager (which carries GA4 and the Google Ads tag) once
  *    analytics or advertising is allowed. Tags inside GTM still obey the
  *    Consent Mode signals per category.
  *  - Microsoft Clarity once analytics is allowed, never on private pages.
