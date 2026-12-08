@@ -8,6 +8,7 @@ import { FaqBlock } from "@/components/parkvega/faq-block";
 import { PackageCards } from "@/components/parkvega/package-cards";
 import { SectionHeading } from "@/components/parkvega/page-hero";
 import { WhatsAppButton } from "@/components/parkvega/whatsapp-button";
+import { getRestaurantMenus } from "@/lib/menu-data";
 import { getExtraOpenDates } from "@/lib/public-data";
 import { GROUP_PACKAGES } from "@/lib/visit-content";
 
@@ -38,7 +39,14 @@ export const metadata: Metadata = {
 const GROUP_ENQUIRY = "Hi Park Vega! I'd like to book a group visit";
 
 export default async function TicketsPage() {
-  const extraOpenDates = await getExtraOpenDates();
+  const [extraOpenDates, restaurants] = await Promise.all([getExtraOpenDates(), getRestaurantMenus()]);
+  // Only menus from the API can be ordered: the built-in fallback copy (src/data/menu.json)
+  // uses slug ids, which the API rejects, so leave it out and the food step says it's unavailable.
+  const isApiId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  const menus = restaurants
+    .filter((restaurant) => isApiId(restaurant.id))
+    .map(({ menu, ...restaurant }) => ({ restaurant, items: menu }))
+    .filter((entry) => entry.items.some((item) => item.active));
 
   return (
     <>
@@ -60,7 +68,7 @@ export default async function TicketsPage() {
             </p>
           }
         >
-          <BookingFunnel extraOpenDates={extraOpenDates} />
+          <BookingFunnel extraOpenDates={extraOpenDates} menus={menus} />
         </Suspense>
       </section>
 

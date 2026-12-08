@@ -3,7 +3,25 @@
  * Mirrors the funnel state machine defined in design Section 10.
  */
 
-export type FunnelStep = 1 | 2 | 3;
+/** 1 Date · 2 Tickets · 3 Food (optional) · 4 Checkout */
+export type FunnelStep = 1 | 2 | 3 | 4;
+
+/** A dish added to the booking, picked up on the visit day. */
+export interface FoodSelection {
+  menuItemId: string;
+  restaurantId: string;
+  name: string;
+  price: number;
+  quantity: number;
+}
+
+/** Optional food pre-order, paid together with the tickets. */
+export interface FoodAddOn {
+  lines: FoodSelection[];
+  /** Slot start, e.g. "13:00". */
+  pickupTime: string;
+  notes: string;
+}
 
 /** A per-product ticket selection with resolved unit prices. */
 export interface TicketSelection {
@@ -31,6 +49,8 @@ export interface FunnelState {
   step: FunnelStep;
   visitDate: string | null; // YYYY-MM-DD
   selections: TicketSelection[];
+  /** Null when the guest skipped food. */
+  food: FoodAddOn | null;
   guestDetails: GuestDetails | null;
   bookingCode: string | null;
   isSubmitting: boolean;

@@ -101,6 +101,14 @@ export const EXTRA_OPEN_DATES = [
 ];
 
 /**
+ * Holiday seasons when the park opens every day, as inclusive `YYYY-MM-DD`
+ * ranges.
+ */
+export const DAILY_OPEN_SEASONS: { from: string; to: string; label: string }[] = [
+  { from: "2026-12-17", to: "2027-01-10", label: "17 December – 10 January" },
+];
+
+/**
  * True when the park is open on the given local `YYYY-MM-DD` date. Pass the
  * staff-managed holiday list from site settings; the built-in list is the
  * fallback.
@@ -108,7 +116,11 @@ export const EXTRA_OPEN_DATES = [
 export function isOpenDate(isoDate: string, extraOpenDates: readonly string[] = EXTRA_OPEN_DATES) {
   const [year, month, day] = isoDate.split("-").map(Number);
   const weekday = new Date(year, month - 1, day).getDay();
-  return OPEN_WEEKDAYS.includes(weekday) || extraOpenDates.includes(isoDate);
+  return (
+    OPEN_WEEKDAYS.includes(weekday) ||
+    extraOpenDates.includes(isoDate) ||
+    DAILY_OPEN_SEASONS.some((season) => isoDate >= season.from && isoDate <= season.to)
+  );
 }
 
 /**

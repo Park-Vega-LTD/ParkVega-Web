@@ -16,6 +16,7 @@ import {
   Navigation,
   Printer,
   Shirt,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import { WhatsAppButton } from "@/components/parkvega/whatsapp-button";
 import { Button } from "@/components/ui/button";
 import { clientFetch } from "@/lib/api.client";
 import { track } from "@/lib/analytics/events";
+import { CANCEL_CUTOFF_HOURS, slotLabel } from "@/lib/food-preorder";
 import { MAPS_URL, OPEN_DAYS_LONG, OPEN_HOURS } from "@/lib/site";
 import { formatNaira } from "@/lib/utils";
 import { WHAT_TO_WEAR } from "@/lib/visit-content";
@@ -337,6 +339,35 @@ export function BookingConfirmation({ code }: { code: string }) {
           </p>
         </div>
       </section>
+
+      {booking.food_order && booking.food_order.items.length > 0 && (
+        <section aria-labelledby="food-title" className="mt-6 rounded-3xl border border-border bg-card p-6">
+          <h2 id="food-title" className="flex items-center gap-2 text-lg font-semibold">
+            <UtensilsCrossed className="size-5 text-primary-ink" aria-hidden="true" /> Food pre-order
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Order <span className="font-mono font-semibold text-foreground">{booking.food_order.code}</span> · pickup at
+            the restaurant counter, {booking.food_order.pickup_time === "asap" ? "when you arrive" : slotLabel(booking.food_order.pickup_time)} on{" "}
+            {formatVisitDate(booking.visit_date)}
+          </p>
+          <ul className="mt-4 divide-y divide-border rounded-2xl border border-border text-sm">
+            {booking.food_order.items.map((item) => (
+              <li key={item.name} className="flex justify-between gap-3 p-3">
+                <span>{item.quantity} × {item.name}</span>
+                <span className="font-semibold">{formatNaira(item.unit_price * item.quantity)}</span>
+              </li>
+            ))}
+            <li className="flex justify-between gap-3 p-3 font-bold">
+              <span>Food total</span>
+              <span>{formatNaira(booking.food_order.food_total)}</span>
+            </li>
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">
+            {paid ? "Paid with your tickets. Show this order reference at the counter. " : ""}
+            Cancellations are accepted up to {CANCEL_CUTOFF_HOURS} hours before pickup; all payments are valid for 3 months.
+          </p>
+        </section>
+      )}
 
       {paid && (
         <section aria-labelledby="qr-title" className="mt-6">

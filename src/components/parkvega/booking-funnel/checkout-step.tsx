@@ -30,7 +30,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import type { GuestDetails, TicketSelection } from "./types";
+import { availableSlots, CANCEL_CUTOFF_HOURS, slotLabel } from "@/lib/food-preorder";
+import type { FoodAddOn, GuestDetails, TicketSelection } from "./types";
 import { itemsCount, itemsValue, ticketItems, track } from "@/lib/analytics/events";
 
 /** Fallback shown when the REST API returns no usable error message (Req 6.6). */
@@ -60,6 +61,10 @@ interface CreateBookingPayload {
     adults: number;
     children: number;
   }>;
+  /** Optional food add-on, picked up on the visit date and paid with the tickets. */
+  food_items?: Array<{ menu_item_id: string; restaurant_id: string; quantity: number }>;
+  food_pickup_time?: string;
+  food_notes?: string;
 }
 
 /** Response from POST /api/payments/initiate. */
@@ -71,6 +76,8 @@ interface InitiatePaymentResponse {
 interface CheckoutStepProps {
   visitDate: string;
   selections: TicketSelection[];
+  /** Food added on step 3, or null. */
+  food: FoodAddOn | null;
   /** Previously-entered guest details, restored when navigating back. */
   guestDetails: GuestDetails | null;
   /** Returns to step 2. */
@@ -89,16 +96,20 @@ function lineTotal(sel: TicketSelection): number {
 export function CheckoutStep({
   visitDate,
   selections,
+  food,
   guestDetails,
   onBack,
 }: CheckoutStepProps) {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [redirecting, setRedirecting] = React.useState(false);
 
-  const total = React.useMemo(
+  const ticketTotal = React.useMemo(
     () => selections.reduce((sum, sel) => sum + lineTotal(sel), 0),
     [selections],
   );
+  const foodLines = food?.lines ?? [];
+  const foodTotal = foodLines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const total = ticketTotal + foodTotal;
 
   const analyticsItems = React.useMemo(() => ticketItems(selections), [selections]);
 
@@ -124,6 +135,10 @@ export function CheckoutStep({
 
   const mutation = useMutation({
     mutationFn: async (values: GuestFormValues) => {
+      // The 12-hour pre-order cutoff may have passed while the guest was filling in the form.
+      if (food && foodLines.length > 0 && !availableSlots(visitDate).some((slot) => slot.value === food.pickupTime)) {
+        throw new Error("Your food pickup slot is now less than 12 hours away. Go back and choose a later slot, or remove the food.");
+      }
       // 1. Create the booking via the BFF data proxy (Requirement 6.5).
       const whatsapp = normalizeNgPhone(values.whatsapp) as string;
       const payload: CreateBookingPayload = {
@@ -139,6 +154,17 @@ export function CheckoutStep({
           // backend — the backend doesn't have an infants field yet.
           children: sel.childQty + sel.infantQty,
         })),
+        ...(food && foodLines.length > 0
+          ? {
+              food_items: foodLines.map((line) => ({
+                menu_item_id: line.menuItemId,
+                restaurant_id: line.restaurantId,
+                quantity: line.quantity,
+              })),
+              food_pickup_time: food.pickupTime,
+              ...(food.notes ? { food_notes: food.notes } : {}),
+            }
+          : {}),
       };
 
       let booking: Booking;
@@ -254,6 +280,19 @@ export function CheckoutStep({
                 </div>
               ))}
             </div>
+            {foodLines.length > 0 && food ? (
+              <div className="mt-3 space-y-1 border-t pt-3">
+                <p className="font-medium">Food pre-order</p>
+                <p className="text-muted-foreground">Pickup at the restaurant counter, {slotLabel(food.pickupTime)} on your visit day</p>
+                {foodLines.map((line) => (
+                  <div key={line.menuItemId} className="flex justify-between text-muted-foreground">
+                    <span>{line.name} × {line.quantity}</span>
+                    <span>{formatNaira(line.price * line.quantity)}</span>
+                  </div>
+                ))}
+                {food.notes ? <p className="text-muted-foreground">Notes: {food.notes}</p> : null}
+              </div>
+            ) : null}
             <div className="mt-3 flex justify-between border-t pt-3 text-base font-semibold">
               <span>Total</span>
               <span>{formatNaira(total)}</span>
@@ -261,6 +300,9 @@ export function CheckoutStep({
             <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
               Valid for entry on your visit date. Park Vega opens Thursdays,
               Fridays, Saturdays, Sundays and public holidays, 11am – 6pm.
+              {foodLines.length > 0
+                ? ` Food can be cancelled up to ${CANCEL_CUTOFF_HOURS} hours before pickup; all payments are valid for 3 months.`
+                : null}
             </p>
           </div>
         </section>

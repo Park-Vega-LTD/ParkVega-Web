@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Loader2, ShoppingBag, UtensilsCrossed, XCircle } from "lucide-react";
+import { Ban, CheckCircle2, Clock, Loader2, ShoppingBag, UtensilsCrossed, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -25,33 +25,15 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import { fullName, useResetSession, useSession } from "@/hooks/use-session";
 import { clientFetch } from "@/lib/api.client";
-import { isOpenDate, normalizeNgPhone, whatsappUrl } from "@/lib/site";
+import { PreorderNotice } from "@/components/parkvega/food-order/preorder-notice";
+import { availableSlots, CANCEL_CUTOFF_HOURS, canCancel, pickupDates, PAYMENT_VALIDITY_MONTHS, slotLabel } from "@/lib/food-preorder";
+import { normalizeNgPhone, whatsappUrl } from "@/lib/site";
 import { formatNaira } from "@/lib/utils";
 import { track } from "@/lib/analytics/events";
 import { bookingTracking } from "@/lib/analytics/tracking-context";
 
-const PICKUP_TIMES = [
-  { value: "asap", label: "As soon as it's ready" },
-  ...["12:00", "13:00", "14:00", "15:00", "16:00", "17:00"].map((time) => ({
-    value: time,
-    label: `${Number(time.slice(0, 2)) > 12 ? Number(time.slice(0, 2)) - 12 : 12}pm`,
-  })),
-];
-
 function localIsoDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-/** The next few days the park is open, starting today. */
-function upcomingOpenDates(extraOpenDates?: string[], count = 6) {
-  const dates: string[] = [];
-  const cursor = new Date();
-  while (dates.length < count) {
-    const iso = localIsoDate(cursor);
-    if (isOpenDate(iso, extraOpenDates)) dates.push(iso);
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return dates;
 }
 
 function dayLabel(iso: string) {
@@ -63,13 +45,14 @@ function dayLabel(iso: string) {
 }
 
 function timeLabel(value: string) {
-  return PICKUP_TIMES.find((time) => time.value === value)?.label ?? value;
+  // Orders placed before slots existed may still say "asap".
+  return value === "asap" ? "as soon as it's ready" : slotLabel(value);
 }
 
 function orderMessage(lines: CartLine[], details: Record<string, string>) {
   const items = lines.map((line) => `${line.quantity} × ${line.name} (${formatNaira(line.price * line.quantity)})`);
   return [
-    "Hi Park Vega! I'd like to order food for pickup.",
+    "Hi Park Vega! I'd like to pre-order food for pickup.",
     "",
     ...items,
     `Total: ${formatNaira(cartTotal(lines))}`,
@@ -96,7 +79,7 @@ type FoodOrderStatus = {
 const PAYMENT_POLL_MS = 5_000;
 const PAYMENT_POLL_LIMIT_MS = 3 * 60_000;
 
-type PaymentState = "counter" | "checking" | "paid" | "failed" | "slow" | "unknown";
+type PaymentState = "counter" | "checking" | "paid" | "failed" | "slow" | "unknown" | "cancelled";
 
 /**
  * Where an online order's payment stands, from the API (the provider's webhook
@@ -122,10 +105,11 @@ function usePaymentState(order: PlacedOrder): PaymentState {
     retry: 1,
   });
 
+  if (order.cancelled) return "cancelled";
   if (order.payAtPickup) return "counter";
   const data = query.data;
   if (!data) return query.isError ? "unknown" : "checking";
-  if (data.payment_status === "paid") return "paid";
+  if (data.payment_status === "paid") return data.status === "cancelled" ? "cancelled" : "paid";
   if (data.payment_status === "failed" || data.status === "cancelled") return "failed";
   if (["cancelled", "failed"].includes(gatewayStatus)) return "failed";
   return timedOut ? "slow" : "checking";
@@ -138,7 +122,69 @@ const HEADINGS: Record<PaymentState, { title: string; icon: typeof CheckCircle2 
   slow: { title: "Still confirming your payment", icon: Clock },
   unknown: { title: "Order received", icon: Clock },
   failed: { title: "Payment didn't go through", icon: XCircle },
+  cancelled: { title: "Order cancelled", icon: Ban },
 };
+
+/**
+ * Cancel button for a confirmed order, shown while pickup is at least
+ * CANCEL_CUTOFF_HOURS away. Asks once before cancelling; the API has the
+ * final say and its message is shown when it refuses.
+ */
+function CancelOrder({ order }: { order: PlacedOrder }) {
+  const [confirming, setConfirming] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string>();
+
+  if (!canCancel(order.pickupDate, order.pickupTime)) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Pickup is less than {CANCEL_CUTOFF_HOURS} hours away, so this order can no longer be cancelled.
+      </p>
+    );
+  }
+
+  async function cancel() {
+    setCancelling(true);
+    setError(undefined);
+    try {
+      await clientFetch(`/api/food-orders/${encodeURIComponent(order.code)}/cancel`, { method: "POST" });
+      cart.markLastOrderCancelled();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "We couldn't cancel your order. Please try again.");
+      setConfirming(false);
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {confirming ? (
+        <div className="space-y-3 rounded-2xl border border-destructive/40 p-4">
+          <p className="text-sm font-semibold">Cancel order {order.code}?</p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="dark" onClick={cancel} disabled={cancelling}>
+              {cancelling && <Loader2 className="size-4 animate-spin" />} Yes, cancel it
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirming(false)} disabled={cancelling}>
+              Keep my order
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button variant="outline" className="w-full" onClick={() => setConfirming(true)}>
+          Cancel order
+        </Button>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">You can cancel up to {CANCEL_CUTOFF_HOURS} hours before pickup.</p>
+    </div>
+  );
+}
 
 function OrderConfirmation({ order, onNewOrder }: { order: PlacedOrder; onNewOrder: () => void }) {
   const payment = usePaymentState(order);
@@ -149,7 +195,7 @@ function OrderConfirmation({ order, onNewOrder }: { order: PlacedOrder; onNewOrd
     <div className="space-y-5" role="status" aria-live="polite">
       <div className="rounded-3xl bg-deep p-6 text-hero-foreground">
         <Icon
-          className={`size-9 ${payment === "failed" ? "text-destructive" : "text-secondary"} ${payment === "checking" ? "animate-spin" : ""}`}
+          className={`size-9 ${payment === "failed" || payment === "cancelled" ? "text-destructive" : "text-secondary"} ${payment === "checking" ? "animate-spin" : ""}`}
         />
         <h3 className="mt-3 text-2xl font-semibold">{title}</h3>
         <p className="mt-1 text-sm text-hero-foreground/75">
@@ -175,6 +221,14 @@ function OrderConfirmation({ order, onNewOrder }: { order: PlacedOrder; onNewOrd
           order reference.
         </p>
       )}
+      {payment === "cancelled" && (
+        <p className="text-sm">
+          The kitchen won&apos;t prepare this order.
+          {order.payAtPickup
+            ? " You hadn't paid, so there's nothing to refund."
+            : ` We'll contact you about a refund or credit. Payments are valid for ${PAYMENT_VALIDITY_MONTHS} months.`}
+        </p>
+      )}
       {payment === "failed" && (
         <div className="space-y-3">
           <p className="text-sm">
@@ -198,6 +252,7 @@ function OrderConfirmation({ order, onNewOrder }: { order: PlacedOrder; onNewOrd
           <span>{formatNaira(order.total)}</span>
         </li>
       </ul>
+      {confirmed && <CancelOrder order={order} />}
       <div className="flex flex-wrap gap-3">
         <WhatsAppButton variant="outline" message={`Hi Park Vega! Question about food order ${order.code}.`}>
           Questions?
@@ -222,7 +277,12 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
   const [phoneError, setPhoneError] = useState<string>();
   const [whatsappFallback, setWhatsappFallback] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string>();
-  const [openDates] = useState(() => upcomingOpenDates(extraOpenDates));
+  const [openDates] = useState(() => pickupDates(extraOpenDates));
+  const [pickupDate, setPickupDate] = useState(() => openDates[0] ?? "");
+  const slots = pickupDate ? availableSlots(pickupDate) : [];
+  const [pickupTime, setPickupTime] = useState(() => slots[0]?.value ?? "");
+  // Keep the chosen slot valid when the day changes (or the clock passes the cutoff).
+  const chosenTime = slots.some((slot) => slot.value === pickupTime) ? pickupTime : (slots[0]?.value ?? "");
 
   useEffect(() => {
     const onOpen = () => setOpen(true);
@@ -237,6 +297,11 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const details = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
+    // Re-check the 12-hour lead time: the drawer may have been open a while.
+    if (!availableSlots(details.pickupDate).some((slot) => slot.value === details.pickupTime)) {
+      setOrderError("That pickup slot is now less than 12 hours away. Please choose a later slot.");
+      return;
+    }
     const whatsapp = normalizeNgPhone(details.whatsapp ?? "");
     if (!whatsapp) {
       setPhoneError("Enter a valid Nigerian WhatsApp number, e.g. 0802 444 0445");
@@ -347,7 +412,7 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
             <SheetTitle className="flex items-center gap-2 text-2xl">
               <UtensilsCrossed className="size-6 text-primary-ink" /> Your food order
             </SheetTitle>
-            <SheetDescription>Order now, pick up in person at the restaurant counter.</SheetDescription>
+            <SheetDescription>Pre-order now, pick up in person at the restaurant counter.</SheetDescription>
           </SheetHeader>
 
           <div className="mt-6">
@@ -434,20 +499,35 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
                     </Label>
                     <Input id="food-email" name="email" type="email" autoComplete="email" defaultValue={user.email} className="h-12 text-base md:text-base" />
                   </div>
+                  <PreorderNotice />
                   <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
                     <div className="grid gap-2">
                       <Label htmlFor="food-date">Pickup day</Label>
-                      <select id="food-date" name="pickupDate" required className="h-12 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base">
+                      <select
+                        id="food-date"
+                        name="pickupDate"
+                        required
+                        value={pickupDate}
+                        onChange={(event) => setPickupDate(event.target.value)}
+                        className="h-12 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base"
+                      >
                         {openDates.map((date) => (
                           <option key={date} value={date}>{dayLabel(date)}</option>
                         ))}
                       </select>
                     </div>
                     <div className="grid gap-2">
-                      <Label htmlFor="food-time">Pickup time</Label>
-                      <select id="food-time" name="pickupTime" required className="h-12 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base">
-                        {PICKUP_TIMES.map((time) => (
-                          <option key={time.value} value={time.value}>{time.label}</option>
+                      <Label htmlFor="food-time">Pickup slot</Label>
+                      <select
+                        id="food-time"
+                        name="pickupTime"
+                        required
+                        value={chosenTime}
+                        onChange={(event) => setPickupTime(event.target.value)}
+                        className="h-12 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base"
+                      >
+                        {slots.map((slot) => (
+                          <option key={slot.value} value={slot.value}>{slot.label}</option>
                         ))}
                       </select>
                     </div>
@@ -469,6 +549,7 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
                   </Button>
                   <p className="text-center text-xs text-muted-foreground">
                     You&apos;ll pay securely online. Pickup in person only; your order reference is sent to WhatsApp.
+                    Cancel up to {CANCEL_CUTOFF_HOURS} hours before pickup.
                   </p>
                 </form>
                 )}

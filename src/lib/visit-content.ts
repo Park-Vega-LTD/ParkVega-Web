@@ -25,7 +25,7 @@ export const WHAT_TO_WEAR = {
 export const FOOD_POLICY = [
   "Outside food, alcohol, glassware and bottles are not allowed into the park.",
   "Park Vega Restaurant serves jollof, burgers, pizza, wings, snacks and cold drinks all day.",
-  "Order on this website and pick up in person – no waiting in line.",
+  "Pre-order on this website at least 12 hours ahead and pick up in person in your chosen slot – no waiting in line.",
   "Relax Pool guests can grab a drink at the swim-up bar.",
 ];
 

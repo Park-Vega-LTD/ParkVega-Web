@@ -58,7 +58,7 @@ const PAGE_FAQS: Partial<Record<FaqPage, [string, string][]>> = {
   ],
   restaurants: [
     NO_OUTSIDE_FOOD,
-    ["Can I order food online at Park Vega?", "Yes. Order on this website and pick up your food in person at the restaurant."],
+    ["Can I order food online at Park Vega?", "Yes, food is available for pre-order only. Order on this website at least 12 hours before your pickup time and choose a pickup slot (Thursdays to Sundays, 11am – 6pm; every day from 17 December to 10 January). Cancellations are accepted up to 12 hours before pickup, and all payments are valid for 3 months."],
   ],
   events: [
     [

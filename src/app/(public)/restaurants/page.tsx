@@ -6,6 +6,7 @@ import { ArrowDown, Clock3, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { FaqBlock } from "@/components/parkvega/faq-block";
 import { MenuApp } from "@/components/parkvega/food-order/menu-app";
 import { FoodOrderSheet } from "@/components/parkvega/food-order/order-sheet";
+import { PreorderNotice } from "@/components/parkvega/food-order/preorder-notice";
 import { isMenuPhoto } from "@/lib/menu";
 import { getRestaurantMenus } from "@/lib/menu-data";
 import { getExtraOpenDates, getPageImages, spotPhotos } from "@/lib/public-data";
@@ -74,7 +75,7 @@ export default async function RestaurantsPage() {
             <span className="text-sm font-bold uppercase tracking-wide text-secondary">Eat, drink and refuel</span>
             <h1 className="mt-3 max-w-xl text-balance text-4xl font-bold leading-tight sm:text-5xl">Big flavours between big thrills.</h1>
             <p className="mt-4 max-w-lg text-lg text-hero-foreground/75">
-              Order from your phone, pay online and pick up at the counter – no waiting in line.
+              Pre-order from your phone at least 12 hours ahead, pay online and pick up at the counter in your chosen slot – no waiting in line.
             </p>
             <ul className="mt-6 flex flex-wrap gap-2 text-sm font-semibold">
               {restaurant?.opening_hours && (
@@ -117,7 +118,14 @@ export default async function RestaurantsPage() {
           </div>
         </section>
       ) : (
-        <MenuApp menus={menuData} />
+        <>
+          <div className="bg-ocean-soft/60">
+            <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+              <PreorderNotice className="bg-card" />
+            </div>
+          </div>
+          <MenuApp menus={menuData} />
+        </>
       )}
       {/* Suspense: the drawer reads `?order=resume` after a login round-trip. */}
       <Suspense fallback={null}>

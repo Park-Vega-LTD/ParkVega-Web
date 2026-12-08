@@ -103,7 +103,18 @@ export interface Booking {
   full_name: string
   phone: string | null
   customer_id?: string | null
+  /** Food pre-order added at checkout, paid with the tickets; null or absent when none. */
+  food_order?: BookingFoodOrder | null
   created_at: string
+}
+
+export interface BookingFoodOrder {
+  id: string
+  code: string
+  /** Slot start, e.g. "13:00". */
+  pickup_time: string
+  food_total: number
+  items: Array<{ name: string; quantity: number; unit_price: number }>
 }
 
 export interface Ticket {

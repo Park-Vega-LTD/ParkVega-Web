@@ -427,7 +427,7 @@ function OrderPanel() {
             >
               Checkout · {formatNaira(total)}
             </button>
-            <p className="mt-2 text-center text-xs text-muted-foreground">Pay online, collect at the counter.</p>
+            <p className="mt-2 text-center text-xs text-muted-foreground">Pre-order at least 12 hours ahead. Pay online, collect in your slot.</p>
           </>
         )}
       </div>

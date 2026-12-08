@@ -25,6 +25,8 @@ export type PlacedOrder = {
   lines: CartLine[];
   payAtPickup: boolean;
   customerId?: string | null;
+  /** Set once the customer cancels the order. */
+  cancelled?: boolean;
 };
 
 type CartState = { lines: CartLine[]; lastOrder: PlacedOrder | null };
@@ -88,6 +90,11 @@ export const cart = {
   },
   placed(order: PlacedOrder) {
     update({ lines: [], lastOrder: order });
+  },
+  /** The customer cancelled the last order. */
+  markLastOrderCancelled() {
+    if (!state.lastOrder) return;
+    update({ ...state, lastOrder: { ...state.lastOrder, cancelled: true } });
   },
   dismissLastOrder() {
     update({ ...state, lastOrder: null });
