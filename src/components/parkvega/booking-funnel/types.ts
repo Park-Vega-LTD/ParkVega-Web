@@ -3,8 +3,8 @@
  * Mirrors the funnel state machine defined in design Section 10.
  */
 
-/** 1 Date · 2 Tickets · 3 Food (optional) · 4 Checkout */
-export type FunnelStep = 1 | 2 | 3 | 4;
+/** 1 Date · 2 Tickets · 3 Food (optional) · 4 Cabana (optional) · 5 Checkout */
+export type FunnelStep = 1 | 2 | 3 | 4 | 5;
 
 /** A dish added to the booking, picked up on the visit day. */
 export interface FoodSelection {
@@ -51,6 +51,8 @@ export interface FunnelState {
   selections: TicketSelection[];
   /** Null when the guest skipped food. */
   food: FoodAddOn | null;
+  /** Private cabanas added for the visit day; 0 when skipped. */
+  cabanas: number;
   guestDetails: GuestDetails | null;
   bookingCode: string | null;
   isSubmitting: boolean;

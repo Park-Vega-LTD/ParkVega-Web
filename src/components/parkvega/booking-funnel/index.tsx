@@ -15,12 +15,13 @@ import { DateStep } from "./date-step";
 import { TicketStep } from "./ticket-step";
 import { CheckoutStep } from "./checkout-step";
 import { FoodStep, type FunnelMenu } from "./food-step";
+import { CabanaStep } from "./cabana-step";
 import type { FoodAddOn, FunnelState, FunnelStep, TicketSelection } from "./types";
 
 /**
  * Booking funnel orchestrator (Requirements 6.1, 6.8).
  *
- * Manages the four-step funnel state (date, tickets, optional food, checkout) via `useReducer`, renders the active
+ * Manages the five-step funnel state (date, tickets, optional food, optional cabana, checkout) via `useReducer`, renders the active
  * step, and enforces the forward-navigation rules from design Section 10:
  *   - Step 1 → 2 requires a visit date and a non-empty product list
  *     (the product check is enforced inside `TicketStep`, which only calls
@@ -37,6 +38,7 @@ type FunnelAction =
   | { type: "SET_DATE"; visitDate: string }
   | { type: "SET_SELECTIONS"; selections: TicketSelection[] }
   | { type: "SET_FOOD"; food: FoodAddOn | null }
+  | { type: "SET_CABANAS"; cabanas: number }
   | { type: "GO_TO"; step: FunnelStep }
   | { type: "SET_SUBMITTING"; isSubmitting: boolean }
   | { type: "SET_ERROR"; error: string | null };
@@ -46,6 +48,7 @@ const initialState: FunnelState = {
   visitDate: null,
   selections: [],
   food: null,
+  cabanas: 0,
   guestDetails: null,
   bookingCode: null,
   isSubmitting: false,
@@ -68,6 +71,8 @@ function funnelReducer(state: FunnelState, action: FunnelAction): FunnelState {
       return { ...state, selections: action.selections, step: 3, error: null };
     case "SET_FOOD":
       return { ...state, food: action.food, step: 4, error: null };
+    case "SET_CABANAS":
+      return { ...state, cabanas: action.cabanas, step: 5, error: null };
     case "GO_TO":
       return { ...state, step: action.step, error: null };
     case "SET_SUBMITTING":
@@ -83,11 +88,12 @@ const STEP_LABELS: Record<FunnelStep, string> = {
   1: "Date",
   2: "Tickets",
   3: "Food",
-  4: "Checkout",
+  4: "Cabana",
+  5: "Checkout",
 };
 
 function StepIndicator({ current }: { current: FunnelStep }) {
-  const steps: FunnelStep[] = [1, 2, 3, 4];
+  const steps: FunnelStep[] = [1, 2, 3, 4, 5];
   return (
     <ol className="mb-8 flex items-center justify-center gap-2" aria-label="Booking progress">
       {steps.map((step, index) => {
@@ -188,12 +194,21 @@ export function BookingFunnel({ extraOpenDates, menus = [] }: { extraOpenDates?:
       ) : null}
 
       {state.step === 4 && state.visitDate ? (
+        <CabanaStep
+          cabanas={state.cabanas}
+          onNext={(cabanas) => dispatch({ type: "SET_CABANAS", cabanas })}
+          onBack={() => goBackTo(3)}
+        />
+      ) : null}
+
+      {state.step === 5 && state.visitDate ? (
         <CheckoutStep
           visitDate={state.visitDate}
           selections={state.selections}
           food={state.food}
+          cabanas={state.cabanas}
           guestDetails={state.guestDetails}
-          onBack={() => goBackTo(3)}
+          onBack={() => goBackTo(4)}
         />
       ) : null}
     </div>

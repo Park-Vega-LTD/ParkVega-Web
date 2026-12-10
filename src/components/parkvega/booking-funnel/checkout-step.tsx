@@ -31,6 +31,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { availableSlots, CANCEL_CUTOFF_HOURS, slotLabel } from "@/lib/food-preorder";
+import { CABANA_PRICE } from "@/lib/cabana";
 import type { FoodAddOn, GuestDetails, TicketSelection } from "./types";
 import { itemsCount, itemsValue, ticketItems, track } from "@/lib/analytics/events";
 
@@ -65,6 +66,8 @@ interface CreateBookingPayload {
   food_items?: Array<{ menu_item_id: string; restaurant_id: string; quantity: number }>;
   food_pickup_time?: string;
   food_notes?: string;
+  /** Private cabanas for the visit day; priced by the backend. */
+  cabanas?: number;
 }
 
 /** Response from POST /api/payments/initiate. */
@@ -78,9 +81,11 @@ interface CheckoutStepProps {
   selections: TicketSelection[];
   /** Food added on step 3, or null. */
   food: FoodAddOn | null;
+  /** Cabanas added on step 4; 0 when skipped. */
+  cabanas: number;
   /** Previously-entered guest details, restored when navigating back. */
   guestDetails: GuestDetails | null;
-  /** Returns to step 2. */
+  /** Returns to the previous step. */
   onBack: () => void;
 }
 
@@ -97,6 +102,7 @@ export function CheckoutStep({
   visitDate,
   selections,
   food,
+  cabanas,
   guestDetails,
   onBack,
 }: CheckoutStepProps) {
@@ -109,7 +115,8 @@ export function CheckoutStep({
   );
   const foodLines = food?.lines ?? [];
   const foodTotal = foodLines.reduce((sum, line) => sum + line.price * line.quantity, 0);
-  const total = ticketTotal + foodTotal;
+  const cabanaTotal = cabanas * CABANA_PRICE;
+  const total = ticketTotal + foodTotal + cabanaTotal;
 
   const analyticsItems = React.useMemo(() => ticketItems(selections), [selections]);
 
@@ -165,6 +172,7 @@ export function CheckoutStep({
               ...(food.notes ? { food_notes: food.notes } : {}),
             }
           : {}),
+        ...(cabanas > 0 ? { cabanas } : {}),
       };
 
       let booking: Booking;
@@ -291,6 +299,17 @@ export function CheckoutStep({
                   </div>
                 ))}
                 {food.notes ? <p className="text-muted-foreground">Notes: {food.notes}</p> : null}
+              </div>
+            ) : null}
+            {cabanas > 0 ? (
+              <div className="mt-3 space-y-1 border-t pt-3">
+                <p className="font-medium">Private cabana</p>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>
+                    Cabana × {cabanas} ({formatNaira(CABANA_PRICE)} each)
+                  </span>
+                  <span>{formatNaira(cabanaTotal)}</span>
+                </div>
               </div>
             ) : null}
             <div className="mt-3 flex justify-between border-t pt-3 text-base font-semibold">

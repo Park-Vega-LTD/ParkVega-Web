@@ -9,10 +9,13 @@ export function QuantityStepper({
   name,
   quantity,
   onChange,
+  max = MAX_QUANTITY,
 }: {
   name: string;
   quantity: number;
   onChange: (quantity: number) => void;
+  /** Highest quantity allowed; defaults to the food cart limit. */
+  max?: number;
 }) {
   return (
     <div className="inline-flex items-center rounded-full border border-border bg-background">
@@ -30,7 +33,7 @@ export function QuantityStepper({
       <button
         type="button"
         onClick={() => onChange(quantity + 1)}
-        disabled={quantity >= MAX_QUANTITY}
+        disabled={quantity >= max}
         aria-label={`Add one more ${name}`}
         className="grid size-11 place-items-center rounded-full hover:bg-muted disabled:opacity-40"
       >

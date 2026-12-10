@@ -105,6 +105,10 @@ export interface Booking {
   customer_id?: string | null
   /** Food pre-order added at checkout, paid with the tickets; null or absent when none. */
   food_order?: BookingFoodOrder | null
+  /** Private cabanas reserved for the visit day; absent or 0 when none. */
+  cabanas?: number
+  /** Cabana charge in naira, included in total. */
+  cabana_total?: number
   created_at: string
 }
 

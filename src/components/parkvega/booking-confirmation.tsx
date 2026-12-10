@@ -16,6 +16,7 @@ import {
   Navigation,
   Printer,
   Shirt,
+  Umbrella,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -339,6 +340,24 @@ export function BookingConfirmation({ code }: { code: string }) {
           </p>
         </div>
       </section>
+
+      {(booking.cabanas ?? 0) > 0 && (
+        <section aria-labelledby="cabana-title" className="mt-6 rounded-3xl border border-border bg-card p-6">
+          <h2 id="cabana-title" className="flex items-center gap-2 text-lg font-semibold">
+            <Umbrella className="size-5 text-primary-ink" aria-hidden="true" /> Private cabana
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {booking.cabanas === 1 ? "1 cabana" : `${booking.cabanas} cabanas`} reserved for {formatVisitDate(booking.visit_date)}.
+            {paid ? " Show your booking reference at guest services to be taken to your cabana." : ""}
+          </p>
+          {booking.cabana_total ? (
+            <p className="mt-3 flex justify-between rounded-2xl border border-border p-3 text-sm font-bold">
+              <span>Cabana total</span>
+              <span>{formatNaira(booking.cabana_total)}</span>
+            </p>
+          ) : null}
+        </section>
+      )}
 
       {booking.food_order && booking.food_order.items.length > 0 && (
         <section aria-labelledby="food-title" className="mt-6 rounded-3xl border border-border bg-card p-6">
