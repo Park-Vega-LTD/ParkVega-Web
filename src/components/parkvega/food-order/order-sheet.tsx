@@ -275,6 +275,7 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
   const [open, setOpen] = useState(orderParam === "resume" || orderParam === "placed");
   const [sending, setSending] = useState(false);
   const [phoneError, setPhoneError] = useState<string>();
+  const [emailError, setEmailError] = useState<string>();
   const [whatsappFallback, setWhatsappFallback] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string>();
   const [openDates] = useState(() => pickupDates(extraOpenDates));
@@ -308,6 +309,13 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
       return;
     }
     setPhoneError(undefined);
+    // Email is required: it's how the park asks guests for feedback.
+    const email = (details.email ?? "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setEmailError(email ? "Enter a valid email address." : "Enter your email address.");
+      return;
+    }
+    setEmailError(undefined);
     setOrderError(undefined);
     setSending(true);
 
@@ -319,7 +327,7 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
           full_name: details.name,
           phone: whatsapp,
           whatsapp,
-          ...(details.email ? { email: details.email } : {}),
+          email,
           pickup_date: details.pickupDate,
           pickup_time: details.pickupTime,
           notes: details.notes || undefined,
@@ -494,10 +502,18 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
                     {phoneError && <p className="text-xs font-semibold text-destructive">{phoneError}</p>}
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="food-email">
-                      Email <span className="font-normal text-muted-foreground">(optional)</span>
-                    </Label>
-                    <Input id="food-email" name="email" type="email" autoComplete="email" defaultValue={user.email} className="h-12 text-base md:text-base" />
+                    <Label htmlFor="food-email">Email</Label>
+                    <Input
+                      id="food-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      defaultValue={user.email}
+                      aria-invalid={emailError ? true : undefined}
+                      className="h-12 text-base md:text-base"
+                    />
+                    {emailError && <p className="text-xs font-semibold text-destructive">{emailError}</p>}
                   </div>
                   <PreorderNotice />
                   <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">

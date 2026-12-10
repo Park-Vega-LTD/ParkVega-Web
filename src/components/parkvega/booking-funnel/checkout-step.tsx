@@ -38,13 +38,13 @@ import { itemsCount, itemsValue, ticketItems, track } from "@/lib/analytics/even
 /** Fallback shown when the REST API returns no usable error message (Req 6.6). */
 const GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
 
-// Name + WhatsApp number are all a guest needs; email is optional (brief §6a).
+// Name, WhatsApp number and email. Email is required: it's how the park asks guests for feedback after the visit.
 const guestSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name.").max(120),
   whatsapp: z
     .string()
     .refine((value) => normalizeNgPhone(value) !== null, "Enter a valid Nigerian WhatsApp number, e.g. 0802 444 0445."),
-  email: z.union([z.literal(""), z.string().trim().email("Enter a valid email address.")]),
+  email: z.string().trim().min(1, "Enter your email address.").email("Enter a valid email address.").max(255),
 });
 
 type GuestFormValues = z.infer<typeof guestSchema>;
@@ -56,7 +56,7 @@ interface CreateBookingPayload {
   /** E.164 WhatsApp number; confirmations are sent here. */
   phone: string;
   whatsapp: string;
-  email?: string;
+  email: string;
   items: Array<{
     ticket_product_id: string;
     adults: number;
@@ -153,7 +153,7 @@ export function CheckoutStep({
         full_name: values.fullName,
         phone: whatsapp,
         whatsapp,
-        ...(values.email ? { email: values.email } : {}),
+        email: values.email,
         items: selections.map((sel) => ({
           ticket_product_id: sel.productId,
           adults: sel.adultQty,
@@ -244,8 +244,8 @@ export function CheckoutStep({
       <CardHeader>
         <CardTitle className="font-display text-2xl">Review &amp; checkout</CardTitle>
         <CardDescription>
-          No account needed – just your name and WhatsApp number. Your
-          tickets are sent to WhatsApp (and email, if you add one).
+          No account needed – just your name, WhatsApp number and email. Your
+          tickets are sent to WhatsApp and email.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-8">
@@ -379,7 +379,7 @@ export function CheckoutStep({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    Email <span className="font-normal text-muted-foreground">(optional)</span>
+                    Email
                   </FormLabel>
                   <FormControl>
                     <Input

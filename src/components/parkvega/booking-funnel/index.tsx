@@ -29,7 +29,7 @@ import type { FoodAddOn, FunnelState, FunnelStep, TicketSelection } from "./type
  *   - Step 2 → 3 requires total quantity >= 1 with per-category 0–20
  *     (enforced inside `TicketStep`).
  *   - No account is needed: checkout only asks for name, WhatsApp number and
- *     an optional email (client brief §6a), so guests are never sent to login.
+ *     email (required, for post-visit feedback), so guests are never sent to login.
  *
  * Back navigation is always allowed.
  */
