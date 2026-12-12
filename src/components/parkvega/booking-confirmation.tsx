@@ -44,10 +44,25 @@ import type { Booking, Ticket } from "@/types/api";
 const SESSION_EXPIRED_MESSAGE = "Session expired. Please log in again.";
 
 const CATEGORY_LABELS: Record<Ticket["visitor_category"], string> = {
-  ADULT: "Standard",
-  CHILD: "Junior",
-  INFANT: "Toddler",
+  STANDARD: "Standard",
+  JUNIOR: "Junior",
+  TODDLER: "Toddler",
 };
+
+/** e.g. "2 Standard, 1 Junior"; categories with no tickets are left out. */
+function guestSummary(booking: Booking): string {
+  const parts = [
+    [booking.standard, "Standard"],
+    [booking.junior, "Junior"],
+    [booking.toddler, "Toddler"],
+  ] as const;
+  return (
+    parts
+      .filter(([count]) => (count ?? 0) > 0)
+      .map(([count, label]) => `${count} ${label}`)
+      .join(", ") || "–"
+  );
+}
 
 const ENTRY_STEPS = [
   "Show the QR code for each guest at the gate – on this page, or from your WhatsApp or email confirmation.",
@@ -189,6 +204,10 @@ export function BookingConfirmation({ code }: { code: string }) {
     queryFn: () => clientFetch<Booking>(`/api/bookings/${code}`),
     // Poll every 10s while payment is being confirmed (Requirements 8.3, 15.4).
     refetchInterval: (query) => (query.state.data?.status === "pending_payment" ? 10_000 : false),
+    // Keep checking while the tab is hidden (e.g. the Flutterwave tab is in
+    // front), so the page is already up to date when the visitor comes back.
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const booking = bookingQuery.data;
@@ -319,8 +338,7 @@ export function BookingConfirmation({ code }: { code: string }) {
           <div>
             <dt className="text-muted-foreground">Guests</dt>
             <dd className="font-semibold">
-              {booking.adults} adult{booking.adults === 1 ? "" : "s"}
-              {booking.children > 0 && `, ${booking.children} child${booking.children === 1 ? "" : "ren"}`}
+              {guestSummary(booking)}
             </dd>
           </div>
           <div>

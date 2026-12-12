@@ -90,8 +90,12 @@ export interface Booking {
   id: string
   code: string
   visit_date: string
-  adults: number
-  children: number
+  /** Standard tickets (above 150cm). */
+  standard: number
+  /** Junior tickets (90cm–150cm). */
+  junior: number
+  /** Toddler tickets (under 90cm, free). */
+  toddler: number
   ticket_product_id: string
   ticket_name: string | null
   unit_price: number
@@ -125,7 +129,7 @@ export interface Ticket {
   id: string
   booking_id: string
   ticket_code: string
-  visitor_category: 'ADULT' | 'CHILD' | 'INFANT'
+  visitor_category: 'STANDARD' | 'JUNIOR' | 'TODDLER'
   status: 'ISSUED' | 'CHECKED_IN' | 'CANCELLED'
 }
 
