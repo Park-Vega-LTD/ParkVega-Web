@@ -111,9 +111,10 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   // Everything except build assets and static files, so sessions refresh
-  // before any page or Route Handler runs. The payment webhook is skipped:
-  // it is called by Flutterwave, never with a session.
+  // before any page or Route Handler runs. The payment webhook and the email
+  // relay are skipped: they are called by Flutterwave and the API, never with
+  // a session.
   matcher: [
-    '/((?!_next/static|_next/image|api/payments/webhook|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|txt|xml|mp4|webm)$).*)',
+    '/((?!_next/static|_next/image|api/payments/webhook|api/internal/send-email|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|txt|xml|mp4|webm)$).*)',
   ],
 }
