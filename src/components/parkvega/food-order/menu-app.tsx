@@ -69,7 +69,7 @@ function categoryIcon(category: string) {
 }
 
 /** Section icon. */
-function CategoryIcon({ category, className, strokeWidth }: { category: string; className?: string; strokeWidth?: number }) {
+export function CategoryIcon({ category, className, strokeWidth }: { category: string; className?: string; strokeWidth?: number }) {
   return createElement(categoryIcon(category), { className, strokeWidth, "aria-hidden": true });
 }
 

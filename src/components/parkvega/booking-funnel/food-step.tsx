@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import { Plus, UtensilsCrossed } from "lucide-react";
+import Image from "next/image";
 
 import { MAX_QUANTITY } from "@/components/parkvega/food-order/cart-store";
 import { maxQuantity, stockProblem, useDayMenus } from "@/components/parkvega/food-order/day-menu";
+import { CategoryIcon } from "@/components/parkvega/food-order/menu-app";
 import { PreorderNotice } from "@/components/parkvega/food-order/preorder-notice";
 import { QuantityStepper } from "@/components/parkvega/food-order/quantity-stepper";
 import { Button } from "@/components/ui/button";
@@ -12,7 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { availableSlots, PREORDER_LEAD_HOURS } from "@/lib/food-preorder";
-import { lowStockLabel } from "@/lib/menu";
+import { cloudinaryLoader, isCloudinaryUrl } from "@/lib/cloudinary";
+import { isMenuPhoto, lowStockLabel } from "@/lib/menu";
 import { cn, formatNaira } from "@/lib/utils";
 import type { MenuItem, Restaurant } from "@/types/api";
 import type { FoodAddOn, FoodSelection } from "./types";
@@ -125,8 +128,24 @@ export function FoodStep({ visitDate, menus, food, onNext, onBack }: FoodStepPro
                         const soldOut = !item.active;
                         const lowStock = lowStockLabel(item);
                         return (
-                          <li key={item.id} className={cn("flex items-center justify-between gap-3 p-3", soldOut && "text-muted-foreground")}>
-                            <div className="min-w-0">
+                          <li key={item.id} className={cn("flex items-center gap-3 p-3", soldOut && "text-muted-foreground")}>
+                            <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-muted">
+                              {isMenuPhoto(item.image_url) ? (
+                                <Image
+                                  src={item.image_url}
+                                  alt=""
+                                  fill
+                                  sizes="56px"
+                                  loader={isCloudinaryUrl(item.image_url) ? cloudinaryLoader : undefined}
+                                  className={cn("object-cover", soldOut && "opacity-60 grayscale")}
+                                />
+                              ) : (
+                                <div className="grid h-full place-items-center text-muted-foreground" aria-hidden="true">
+                                  <CategoryIcon category={item.category} className="size-6" strokeWidth={1.5} />
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
                               <p className="font-semibold leading-snug">{item.name}</p>
                               <p className="text-sm text-muted-foreground">
                                 <span className={cn(soldOut && "line-through")}>{formatNaira(item.price)}</span>
