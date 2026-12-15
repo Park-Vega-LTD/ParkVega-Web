@@ -202,8 +202,9 @@ export function BookingConfirmation({ code }: { code: string }) {
   const bookingQuery = useQuery<Booking>({
     queryKey: ["bookings", code],
     queryFn: () => clientFetch<Booking>(`/api/bookings/${code}`),
-    // Poll every 10s while payment is being confirmed (Requirements 8.3, 15.4).
-    refetchInterval: (query) => (query.state.data?.status === "pending_payment" ? 10_000 : false),
+    // Poll while payment is being confirmed (Requirements 8.3, 15.4). Each poll
+    // also has the API ask the provider directly, in case the webhook is late.
+    refetchInterval: (query) => (query.state.data?.status === "pending_payment" ? 4_000 : false),
     // Keep checking while the tab is hidden (e.g. the Flutterwave tab is in
     // front), so the page is already up to date when the visitor comes back.
     refetchIntervalInBackground: true,
@@ -217,6 +218,10 @@ export function BookingConfirmation({ code }: { code: string }) {
     queryKey: ["tickets", booking?.id],
     queryFn: () => clientFetch<Ticket[]>(`/api/bookings/${booking?.id}/tickets`),
     enabled: Boolean(booking?.id) && paid,
+    // Tickets are issued just after the payment settles, so the first fetch
+    // can come back empty: keep checking until the QR codes are there.
+    refetchInterval: (query) => (query.state.data && query.state.data.length === 0 ? 3_000 : false),
+    refetchIntervalInBackground: true,
     retry: false,
   });
 
