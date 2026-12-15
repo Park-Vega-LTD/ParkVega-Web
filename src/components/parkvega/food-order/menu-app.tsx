@@ -3,6 +3,7 @@
 import {
   Baby,
   Beef,
+  CalendarDays,
   CheckCircle2,
   CupSoda,
   Drumstick,
@@ -26,9 +27,10 @@ import Image from "next/image";
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
 
 import { cart, cartCount, cartTotal, openFoodOrder, useCart } from "@/components/parkvega/food-order/cart-store";
+import { maxQuantity, stockProblem, useDayMenus, usePickupDate } from "@/components/parkvega/food-order/day-menu";
 import { QuantityStepper } from "@/components/parkvega/food-order/quantity-stepper";
 import { cloudinaryLoader, isCloudinaryUrl } from "@/lib/cloudinary";
-import { BADGE_LABELS, isMenuPhoto, menuDescription } from "@/lib/menu";
+import { BADGE_LABELS, isMenuPhoto, lowStockLabel, menuDescription } from "@/lib/menu";
 import { cn, formatNaira } from "@/lib/utils";
 import type { MenuItem, MenuItemBadge, Restaurant } from "@/types/api";
 
@@ -90,11 +92,19 @@ function matches(item: MenuItem, query: string) {
  * jump-bar, the dish cards and the desktop order panel. Checkout itself stays
  * in FoodOrderSheet, which this opens through `openFoodOrder()`.
  */
-export function MenuApp({ menus }: { menus: RestaurantMenu[] }) {
+export function MenuApp({ menus, extraOpenDates }: { menus: RestaurantMenu[]; extraOpenDates?: string[] }) {
   const [restaurantId, setRestaurantId] = useState(menus[0]?.restaurant.id);
   const [query, setQuery] = useState("");
   const current = menus.find((menu) => menu.restaurant.id === restaurantId) ?? menus[0];
-  const items = useMemo(() => current?.items ?? [], [current]);
+
+  // Stock is counted per pickup day: show the chosen day's menu once it loads,
+  // and the page's own copy (today's) until then.
+  const { openDates, pickupDate, setPickupDate } = usePickupDate(extraOpenDates);
+  const restaurantIds = useMemo(() => menus.map((menu) => menu.restaurant.id), [menus]);
+  const pageMenus = useMemo(() => Object.fromEntries(menus.map((menu) => [menu.restaurant.id, menu.items])), [menus]);
+  const dayMenus = useDayMenus(restaurantIds, pickupDate || null, pageMenus);
+  const items = useMemo(() => (current ? (dayMenus[current.restaurant.id] ?? []) : []), [current, dayMenus]);
+  const itemsById = useMemo(() => new Map(Object.values(dayMenus).flat().map((item) => [item.id, item])), [dayMenus]);
 
   // One section per menu category, as stored in the database, so every dish
   // appears exactly once. Popular dishes are marked with a badge on their card.
@@ -231,6 +241,21 @@ export function MenuApp({ menus }: { menus: RestaurantMenu[] }) {
 
       <div className="mx-auto grid max-w-7xl gap-8 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
+          {openDates.length > 0 && (
+            <label className="mb-6 flex flex-wrap items-center gap-2 text-sm">
+              <CalendarDays className="size-4 text-primary-ink" aria-hidden="true" />
+              <span className="font-semibold">Showing what&apos;s left for pickup on</span>
+              <select
+                value={pickupDate}
+                onChange={(event) => setPickupDate(event.target.value)}
+                className="h-10 rounded-full border border-input bg-card px-3 text-sm font-semibold"
+              >
+                {openDates.map((date) => (
+                  <option key={date} value={date}>{pickupDayLabel(date)}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {items.length === 0 ? (
             <EmptyState title="The menu will be posted soon." text="Our kitchen is updating today's dishes. Check back shortly." />
           ) : results ? (
@@ -265,7 +290,7 @@ export function MenuApp({ menus }: { menus: RestaurantMenu[] }) {
             </div>
           )}
         </div>
-        <OrderPanel />
+        <OrderPanel itemsById={itemsById} />
       </div>
     </section>
   );
@@ -295,6 +320,8 @@ function DishCard({ item, restaurantId, quantity, tone }: { item: MenuItem; rest
   const includes = item.includes ?? [];
   const badges = item.badges ?? [];
   const soldOut = !item.active;
+  const lowStock = lowStockLabel(item);
+  const overStock = quantity > 0 ? stockProblem(item, quantity) : null;
 
   return (
     <article
@@ -326,7 +353,7 @@ function DishCard({ item, restaurantId, quantity, tone }: { item: MenuItem; rest
         )}
         {soldOut && (
           <div className="absolute inset-0 grid place-items-center bg-deep/45">
-            <span className="rounded-full bg-background px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-foreground sm:px-4 sm:py-1.5 sm:text-xs">Sold out<span className="hidden sm:inline"> today</span></span>
+            <span className="rounded-full bg-background px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-foreground sm:px-4 sm:py-1.5 sm:text-xs">Sold out</span>
           </div>
         )}
         {quantity > 0 && (
@@ -350,6 +377,9 @@ function DishCard({ item, restaurantId, quantity, tone }: { item: MenuItem; rest
             })}
           </p>
         )}
+        {(lowStock || overStock) && (
+          <p className="mt-1.5 text-xs font-bold text-destructive">{overStock ?? lowStock}</p>
+        )}
         {description && <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{description}</p>}
         {includes.length > 0 && (
           <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground sm:line-clamp-none">
@@ -359,8 +389,16 @@ function DishCard({ item, restaurantId, quantity, tone }: { item: MenuItem; rest
         )}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 sm:gap-3 sm:pt-4">
           <p className={cn("font-display text-lg font-bold sm:text-xl", soldOut ? "text-muted-foreground line-through" : "text-primary-ink")}>{formatNaira(item.price)}</p>
-          {soldOut ? null : quantity > 0 ? (
-            <QuantityStepper name={item.name} quantity={quantity} onChange={(next) => cart.setQuantity(lineItem, next)} />
+          {soldOut && quantity > 0 ? (
+            <button
+              type="button"
+              onClick={() => cart.setQuantity(lineItem, 0)}
+              className="min-h-11 rounded-full px-3 text-sm font-bold text-primary-ink hover:bg-muted"
+            >
+              Remove
+            </button>
+          ) : soldOut ? null : quantity > 0 ? (
+            <QuantityStepper name={item.name} quantity={quantity} max={maxQuantity(item)} onChange={(next) => cart.setQuantity(lineItem, next)} />
           ) : (
             <button
               type="button"
@@ -378,7 +416,7 @@ function DishCard({ item, restaurantId, quantity, tone }: { item: MenuItem; rest
 }
 
 /** Desktop order summary beside the menu; phones use FoodOrderSheet's floating bar. */
-function OrderPanel() {
+function OrderPanel({ itemsById }: { itemsById: Map<string, MenuItem> }) {
   const { lines, lastOrder } = useCart();
   const count = cartCount(lines);
   const total = cartTotal(lines);
@@ -406,15 +444,20 @@ function OrderPanel() {
         ) : (
           <>
             <ul className="mt-3 max-h-[45vh] divide-y divide-border overflow-y-auto">
-              {lines.map((line) => (
-                <li key={line.menuItemId} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{line.name}</p>
-                    <p className="text-xs text-muted-foreground">{formatNaira(line.price * line.quantity)}</p>
-                  </div>
-                  <QuantityStepper name={line.name} quantity={line.quantity} onChange={(next) => cart.setQuantity(line, next)} />
-                </li>
-              ))}
+              {lines.map((line) => {
+                const item = itemsById.get(line.menuItemId);
+                const problem = stockProblem(item, line.quantity);
+                return (
+                  <li key={line.menuItemId} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{line.name}</p>
+                      <p className="text-xs text-muted-foreground">{formatNaira(line.price * line.quantity)}</p>
+                      {problem && <p className="text-xs font-bold text-destructive">{problem}</p>}
+                    </div>
+                    <QuantityStepper name={line.name} quantity={line.quantity} max={maxQuantity(item)} onChange={(next) => cart.setQuantity(line, next)} />
+                  </li>
+                );
+              })}
             </ul>
             <div className="mt-3 flex items-baseline justify-between border-t border-border pt-4">
               <span className="font-semibold">Total</span>
@@ -433,6 +476,11 @@ function OrderPanel() {
       </div>
     </aside>
   );
+}
+
+function pickupDayLabel(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" });
 }
 
 function EmptyState({ title, text }: { title: string; text: string }) {

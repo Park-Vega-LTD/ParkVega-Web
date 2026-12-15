@@ -209,6 +209,7 @@ export function BookingFunnel({ extraOpenDates, menus = [] }: { extraOpenDates?:
           cabanas={state.cabanas}
           guestDetails={state.guestDetails}
           onBack={() => goBackTo(4)}
+          onEditFood={() => goBackTo(3)}
         />
       ) : null}
     </div>

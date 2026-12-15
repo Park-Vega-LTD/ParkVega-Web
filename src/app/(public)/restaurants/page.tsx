@@ -124,7 +124,7 @@ export default async function RestaurantsPage() {
               <PreorderNotice className="bg-card" />
             </div>
           </div>
-          <MenuApp menus={menuData} />
+          <MenuApp menus={menuData} extraOpenDates={extraOpenDates} />
         </>
       )}
       {/* Suspense: the drawer reads `?order=resume` after a login round-trip. */}

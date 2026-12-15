@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Ban, CheckCircle2, Clock, Loader2, ShoppingBag, UtensilsCrossed, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import {
   cart,
@@ -15,6 +15,7 @@ import {
   type PlacedOrder,
 } from "@/components/parkvega/food-order/cart-store";
 import { CustomerIdBadge, SignInPrompt } from "@/components/parkvega/account-gate";
+import { maxQuantity, stockProblem, useDayMenus, usePickupDate, useRefreshMenus } from "@/components/parkvega/food-order/day-menu";
 import { QuantityStepper } from "@/components/parkvega/food-order/quantity-stepper";
 import { WhatsAppButton } from "@/components/parkvega/whatsapp-button";
 import { WhatsAppIcon } from "@/components/parkvega/whatsapp-icon";
@@ -26,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { fullName, useResetSession, useSession } from "@/hooks/use-session";
 import { clientFetch } from "@/lib/api.client";
 import { PreorderNotice } from "@/components/parkvega/food-order/preorder-notice";
-import { availableSlots, CANCEL_CUTOFF_HOURS, canCancel, pickupDates, PAYMENT_VALIDITY_MONTHS, slotLabel } from "@/lib/food-preorder";
+import { availableSlots, CANCEL_CUTOFF_HOURS, canCancel, PAYMENT_VALIDITY_MONTHS, slotLabel } from "@/lib/food-preorder";
 import { normalizeNgPhone, whatsappUrl } from "@/lib/site";
 import { formatNaira } from "@/lib/utils";
 import { track } from "@/lib/analytics/events";
@@ -278,8 +279,12 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
   const [emailError, setEmailError] = useState<string>();
   const [whatsappFallback, setWhatsappFallback] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string>();
-  const [openDates] = useState(() => pickupDates(extraOpenDates));
-  const [pickupDate, setPickupDate] = useState(() => openDates[0] ?? "");
+  // The pickup day is shared with the menu, which shows that day's stock.
+  const { openDates, pickupDate, setPickupDate } = usePickupDate(extraOpenDates);
+  const restaurantIds = useMemo(() => Array.from(new Set(lines.map((line) => line.restaurantId))), [lines]);
+  const dayMenus = useDayMenus(restaurantIds, pickupDate || null);
+  const itemsById = useMemo(() => new Map(Object.values(dayMenus).flat().map((item) => [item.id, item])), [dayMenus]);
+  const refreshMenus = useRefreshMenus();
   const slots = pickupDate ? availableSlots(pickupDate) : [];
   const [pickupTime, setPickupTime] = useState(() => slots[0]?.value ?? "");
   // Keep the chosen slot valid when the day changes (or the clock passes the cutoff).
@@ -350,7 +355,9 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
         // show the API's reason so the visitor can fix it. Only server or
         // network failures fall back to WhatsApp.
         if (res.status < 500) {
-          const problem = (await res.json().catch(() => null)) as { message?: string } | null;
+          const problem = (await res.json().catch(() => null)) as { message?: string; errorCode?: string } | null;
+          // A dish ran out for that day: show what's left now.
+          if (problem?.errorCode === "MENU_ITEM_SOLD_OUT") void refreshMenus();
           if (problem?.message) {
             setOrderError(problem.message);
             return;
@@ -442,19 +449,25 @@ export function FoodOrderSheet({ extraOpenDates }: { extraOpenDates?: string[] }
             ) : (
               <>
                 <ul className="divide-y divide-border">
-                  {lines.map((line) => (
-                    <li key={line.menuItemId} className="flex items-center justify-between gap-3 py-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold">{line.name}</p>
-                        <p className="text-sm text-muted-foreground">{formatNaira(line.price * line.quantity)}</p>
-                      </div>
-                      <QuantityStepper
-                        name={line.name}
-                        quantity={line.quantity}
-                        onChange={(next) => cart.setQuantity(line, next)}
-                      />
-                    </li>
-                  ))}
+                  {lines.map((line) => {
+                    const item = itemsById.get(line.menuItemId);
+                    const problem = stockProblem(item, line.quantity);
+                    return (
+                      <li key={line.menuItemId} className="flex items-center justify-between gap-3 py-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold">{line.name}</p>
+                          <p className="text-sm text-muted-foreground">{formatNaira(line.price * line.quantity)}</p>
+                          {problem && <p className="text-xs font-bold text-destructive">{problem}</p>}
+                        </div>
+                        <QuantityStepper
+                          name={line.name}
+                          quantity={line.quantity}
+                          max={maxQuantity(item)}
+                          onChange={(next) => cart.setQuantity(line, next)}
+                        />
+                      </li>
+                    );
+                  })}
                 </ul>
                 <div className="mt-2 flex justify-between border-t border-border pt-4 text-lg font-bold">
                   <span>Total</span>

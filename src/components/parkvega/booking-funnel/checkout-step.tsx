@@ -9,6 +9,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 
 import { WhatsAppIcon } from "@/components/parkvega/whatsapp-icon";
+import { isSoldOutError, useRefreshMenus } from "@/components/parkvega/food-order/day-menu";
 import { clientFetch } from "@/lib/api.client";
 import { normalizeNgPhone } from "@/lib/site";
 import { formatNaira } from "@/lib/utils";
@@ -87,6 +88,8 @@ interface CheckoutStepProps {
   guestDetails: GuestDetails | null;
   /** Returns to the previous step. */
   onBack: () => void;
+  /** Returns to the food step, e.g. after a dish sold out. */
+  onEditFood: () => void;
 }
 
 /** Compute the subtotal for a single selection line. */
@@ -105,8 +108,11 @@ export function CheckoutStep({
   cabanas,
   guestDetails,
   onBack,
+  onEditFood,
 }: CheckoutStepProps) {
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [foodSoldOut, setFoodSoldOut] = React.useState(false);
+  const refreshMenus = useRefreshMenus();
   const [redirecting, setRedirecting] = React.useState(false);
 
   const ticketTotal = React.useMemo(
@@ -217,6 +223,10 @@ export function CheckoutStep({
       }, 150);
     },
     onError: (error) => {
+      // A dish ran out for the visit date: the food step shows what's left once the menu is fetched again.
+      const soldOut = isSoldOutError(error);
+      setFoodSoldOut(soldOut);
+      if (soldOut) void refreshMenus();
       // Display the REST API error message, or a fallback (Requirement 6.6).
       const message =
         error instanceof Error && error.message
@@ -228,6 +238,7 @@ export function CheckoutStep({
 
   function onSubmit(values: GuestFormValues) {
     setFormError(null);
+    setFoodSoldOut(false);
     mutation.mutate(values);
   }
 
@@ -397,9 +408,14 @@ export function CheckoutStep({
             />
 
             {formError ? (
-              <p role="alert" className="text-sm font-medium text-destructive">
-                {formError}
-              </p>
+              <div role="alert" className="space-y-2 text-sm font-medium text-destructive">
+                <p>{formError}</p>
+                {foodSoldOut ? (
+                  <Button type="button" variant="outline" size="sm" onClick={onEditFood}>
+                    Change food
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
 
             <div className="flex items-center justify-between gap-4 pt-2">

@@ -149,7 +149,19 @@ export interface MenuItem {
   /** Dish photo, usually on res.cloudinary.com. */
   image_url: string | null
   allergens: string[]
+  /**
+   * False when staff marked the dish sold out, or when its daily limit is
+   * used up for the day the menu was asked for (`stock_date`).
+   */
   active: boolean
+  /** Staff switched the dish off by hand. Absent from APIs before daily stock. */
+  manually_sold_out?: boolean
+  /** Most that can be ordered per pickup day; null means no limit. */
+  daily_limit?: number | null
+  /** Left to order on `stock_date`; null when there is no limit. */
+  remaining?: number | null
+  /** The day (YYYY-MM-DD) `active` and `remaining` are for. */
+  stock_date?: string
 }
 
 export interface Restaurant {

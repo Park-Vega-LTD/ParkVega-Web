@@ -29,7 +29,12 @@ export type PlacedOrder = {
   cancelled?: boolean;
 };
 
-type CartState = { lines: CartLine[]; lastOrder: PlacedOrder | null };
+type CartState = {
+  lines: CartLine[];
+  lastOrder: PlacedOrder | null;
+  /** Pickup day (YYYY-MM-DD) the guest chose; the menu shows that day's stock. */
+  pickupDate?: string | null;
+};
 
 const KEY = "pv-food-cart";
 const EMPTY: CartState = { lines: [], lastOrder: null };
@@ -45,7 +50,9 @@ function load() {
   loaded = true;
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as CartState | null;
-    if (saved && Array.isArray(saved.lines)) state = { lines: saved.lines, lastOrder: saved.lastOrder ?? null };
+    if (saved && Array.isArray(saved.lines)) {
+      state = { lines: saved.lines, lastOrder: saved.lastOrder ?? null, pickupDate: saved.pickupDate ?? null };
+    }
   } catch {
     /* storage unavailable or corrupt — start empty */
   }
@@ -88,8 +95,11 @@ export const cart = {
           : [...state.lines, { ...item, quantity: clamped }];
     update({ ...state, lines });
   },
+  setPickupDate(pickupDate: string) {
+    if (pickupDate !== state.pickupDate) update({ ...state, pickupDate });
+  },
   placed(order: PlacedOrder) {
-    update({ lines: [], lastOrder: order });
+    update({ ...state, lines: [], lastOrder: order });
   },
   /** The customer cancelled the last order. */
   markLastOrderCancelled() {
@@ -102,7 +112,7 @@ export const cart = {
   /** The last order's payment didn't go through: put its items back in the cart. */
   retryLastOrder() {
     if (!state.lastOrder) return;
-    update({ lines: state.lastOrder.lines, lastOrder: null });
+    update({ ...state, lines: state.lastOrder.lines, lastOrder: null });
   },
 };
 

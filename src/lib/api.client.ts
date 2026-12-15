@@ -1,5 +1,17 @@
 "use client"
 
+/** A failed request: the API's message, plus its HTTP status and error code when it sent one. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly errorCode?: string,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 /**
  * Client-side fetch utility for calling BFF Route Handlers only.
  *
@@ -19,7 +31,7 @@ export async function clientFetch<T>(
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.message ?? `Request failed ${res.status}`)
+    throw new ApiError(body.message ?? `Request failed ${res.status}`, res.status, body.errorCode)
   }
 
   // 204 responses (logout, staff deactivation) have no body at all.

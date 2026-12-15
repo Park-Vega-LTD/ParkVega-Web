@@ -4,6 +4,7 @@ import * as React from "react";
 import { Plus, UtensilsCrossed } from "lucide-react";
 
 import { MAX_QUANTITY } from "@/components/parkvega/food-order/cart-store";
+import { maxQuantity, stockProblem, useDayMenus } from "@/components/parkvega/food-order/day-menu";
 import { PreorderNotice } from "@/components/parkvega/food-order/preorder-notice";
 import { QuantityStepper } from "@/components/parkvega/food-order/quantity-stepper";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { availableSlots, PREORDER_LEAD_HOURS } from "@/lib/food-preorder";
+import { lowStockLabel } from "@/lib/menu";
 import { cn, formatNaira } from "@/lib/utils";
 import type { MenuItem, Restaurant } from "@/types/api";
 import type { FoodAddOn, FoodSelection } from "./types";
@@ -40,8 +42,17 @@ export function FoodStep({ visitDate, menus, food, onNext, onBack }: FoodStepPro
 
   const chosenTime = slots.some((slot) => slot.value === pickupTime) ? pickupTime : (slots[0]?.value ?? "");
   const current = menus.find((menu) => menu.restaurant.id === restaurantId) ?? menus[0];
-  const available = (current?.items ?? []).filter((item) => item.active);
-  const categories = Array.from(new Set(available.map((item) => item.category)));
+  // Dish stock is counted per day, so show what's left on the visit date.
+  const restaurantIds = React.useMemo(() => menus.map((menu) => menu.restaurant.id), [menus]);
+  const pageMenus = React.useMemo(() => Object.fromEntries(menus.map((menu) => [menu.restaurant.id, menu.items])), [menus]);
+  const dayMenus = useDayMenus(restaurantIds, visitDate, pageMenus);
+  const itemsById = React.useMemo(() => new Map(Object.values(dayMenus).flat().map((item) => [item.id, item])), [dayMenus]);
+  const shown = current ? (dayMenus[current.restaurant.id] ?? []) : [];
+  const categories = Array.from(new Set(shown.map((item) => item.category)));
+  // Lines picked for another date, or before stock ran low, may be more than is left.
+  const problems = lines
+    .map((line) => ({ line, problem: stockProblem(itemsById.get(line.menuItemId), line.quantity) }))
+    .filter((entry): entry is { line: FoodSelection; problem: string } => entry.problem !== null);
   const total = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
 
@@ -107,18 +118,33 @@ export function FoodStep({ visitDate, menus, food, onNext, onBack }: FoodStepPro
                 <section key={category} aria-label={category}>
                   <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{category}</h3>
                   <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
-                    {available
+                    {shown
                       .filter((item) => item.category === category)
                       .map((item) => {
                         const quantity = lines.find((line) => line.menuItemId === item.id)?.quantity ?? 0;
+                        const soldOut = !item.active;
+                        const lowStock = lowStockLabel(item);
                         return (
-                          <li key={item.id} className="flex items-center justify-between gap-3 p-3">
+                          <li key={item.id} className={cn("flex items-center justify-between gap-3 p-3", soldOut && "text-muted-foreground")}>
                             <div className="min-w-0">
                               <p className="font-semibold leading-snug">{item.name}</p>
-                              <p className="text-sm text-muted-foreground">{formatNaira(item.price)}</p>
+                              <p className="text-sm text-muted-foreground">
+                                <span className={cn(soldOut && "line-through")}>{formatNaira(item.price)}</span>
+                                {lowStock && <span className="ml-2 font-bold text-destructive">{lowStock}</span>}
+                              </p>
                             </div>
-                            {quantity > 0 ? (
-                              <QuantityStepper name={item.name} quantity={quantity} onChange={(next) => setQuantity(item, next)} />
+                            {soldOut && quantity > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => setQuantity(item, 0)}
+                                className="min-h-11 shrink-0 rounded-full px-3 text-sm font-bold text-primary-ink hover:bg-muted"
+                              >
+                                Remove
+                              </button>
+                            ) : soldOut ? (
+                              <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs font-extrabold uppercase tracking-wider">Sold out</span>
+                            ) : quantity > 0 ? (
+                              <QuantityStepper name={item.name} quantity={quantity} max={maxQuantity(item)} onChange={(next) => setQuantity(item, next)} />
                             ) : (
                               <button
                                 type="button"
@@ -136,6 +162,17 @@ export function FoodStep({ visitDate, menus, food, onNext, onBack }: FoodStepPro
                 </section>
               ))}
             </div>
+
+            {problems.length > 0 && (
+              <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+                <p className="font-semibold">Some dishes have run out for your visit date. Lower or remove them to continue:</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {problems.map(({ line, problem }) => (
+                    <li key={line.menuItemId}>{line.name} × {line.quantity}: {problem.toLowerCase()}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {count > 0 && (
               <div className="grid gap-4 rounded-2xl border border-border p-4">
@@ -189,6 +226,7 @@ export function FoodStep({ visitDate, menus, food, onNext, onBack }: FoodStepPro
                   type="button"
                   variant="ticket"
                   size="lg"
+                  disabled={problems.length > 0}
                   onClick={() => onNext({ lines, pickupTime: chosenTime, notes: notes.trim() })}
                 >
                   Continue with food

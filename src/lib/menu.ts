@@ -34,3 +34,25 @@ export function isMenuPhoto(url: string | null): url is string {
     return false;
   }
 }
+
+/** "Only N left" shows once a dish's daily stock is this low. */
+export const LOW_STOCK_THRESHOLD = 10;
+
+/** How many more can be ordered for the menu's day, or null when there's no limit (or the API doesn't say). */
+export function stockLeft(item: Pick<MenuItem, "remaining">): number | null {
+  return typeof item.remaining === "number" ? Math.max(0, item.remaining) : null;
+}
+
+/** "Only 3 left" for a dish that's nearly gone for the day; null otherwise. */
+export function lowStockLabel(item: Pick<MenuItem, "active" | "remaining">): string | null {
+  const left = stockLeft(item);
+  return item.active && left !== null && left > 0 && left <= LOW_STOCK_THRESHOLD ? `Only ${left} left` : null;
+}
+
+/**
+ * True for ids from the API's database. The built-in fallback menu
+ * (src/data/menu.json) uses slugs, which the API rejects.
+ */
+export function isApiId(id: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
