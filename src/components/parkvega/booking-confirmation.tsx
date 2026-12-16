@@ -9,6 +9,7 @@ import {
   CalendarCheck,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   DoorOpen,
   Loader2,
@@ -19,6 +20,7 @@ import {
   Umbrella,
   UtensilsCrossed,
   X,
+  XCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -39,6 +41,10 @@ import type { Booking, Ticket } from "@/types/api";
  * open it straight from the Flutterwave redirect or their WhatsApp / email
  * confirmation; the booking code in the URL is the access key.
  */
+
+/** How often the page checks a pending payment, and for how long. */
+const PAYMENT_POLL_MS = 4_000;
+const PAYMENT_POLL_LIMIT_MS = 2 * 60_000;
 
 /** Message the BFF proxy returns on a 401 after a failed refresh. */
 const SESSION_EXPIRED_MESSAGE = "Session expired. Please log in again.";
@@ -126,13 +132,75 @@ function CopyReference({ code }: { code: string }) {
   );
 }
 
-function StatusBanner({ booking, onPay, paying, payError }: {
+function PayAgain({ booking, onPay, paying, payError, onCheckAgain }: {
   booking: Booking;
   onPay: () => void;
   paying: boolean;
   payError: string | null;
+  onCheckAgain?: () => void;
+}) {
+  return (
+    <>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button variant="ticket" size="lg" onClick={onPay} disabled={paying}>
+          {paying && <Loader2 className="size-5 animate-spin" />}
+          {paying ? "Redirecting…" : `Pay ${formatNaira(booking.total)}`}
+        </Button>
+        {onCheckAgain && (
+          <Button size="lg" variant="outline" className="bg-transparent text-hero-foreground" onClick={onCheckAgain}>
+            Check again
+          </Button>
+        )}
+        <Button size="lg" variant="outline" className="bg-transparent text-hero-foreground" asChild>
+          <Link href="/tickets">Back to tickets</Link>
+        </Button>
+      </div>
+      {payError && <p className="mt-3 text-sm font-semibold text-accent" role="alert">{payError}</p>}
+    </>
+  );
+}
+
+function StatusBanner({ booking, onPay, paying, payError, paymentFailed, timedOut, onCheckAgain }: {
+  booking: Booking;
+  onPay: () => void;
+  paying: boolean;
+  payError: string | null;
+  /** The last payment was cancelled or failed; the booking can be paid again. */
+  paymentFailed: boolean;
+  /** Still pending after PAYMENT_POLL_LIMIT_MS: polling has stopped. */
+  timedOut: boolean;
+  onCheckAgain: () => void;
 }) {
   const firstName = booking.full_name.split(" ")[0];
+  if (booking.status === "pending_payment" && paymentFailed) {
+    return (
+      <div className="flex items-start gap-3" role="alert">
+        <XCircle className="size-9 shrink-0 text-accent" />
+        <div>
+          <h1 className="text-3xl font-semibold sm:text-4xl">Payment not completed</h1>
+          <p className="mt-1 text-hero-foreground/75">
+            Your payment was cancelled or didn&apos;t go through, so no tickets were issued. You can try again.
+          </p>
+          <PayAgain booking={booking} onPay={onPay} paying={paying} payError={payError} />
+        </div>
+      </div>
+    );
+  }
+  if (booking.status === "pending_payment" && timedOut) {
+    return (
+      <div className="flex items-start gap-3" role="status" aria-live="polite">
+        <Clock className="size-9 shrink-0 text-secondary" />
+        <div>
+          <h1 className="text-3xl font-semibold sm:text-4xl">Still waiting for your payment</h1>
+          <p className="mt-1 text-hero-foreground/75">
+            We haven&apos;t had a confirmation yet. If you paid, check again in a moment – your tickets will
+            also arrive by WhatsApp and email. If you closed the payment page, you can pay now.
+          </p>
+          <PayAgain booking={booking} onPay={onPay} paying={paying} payError={payError} onCheckAgain={onCheckAgain} />
+        </div>
+      </div>
+    );
+  }
   switch (booking.status) {
     case "paid":
     case "checked_in":
@@ -182,6 +250,11 @@ function StatusBanner({ booking, onPay, paying, payError }: {
   }
 }
 
+/** Payment started and not yet settled or failed: keep checking. */
+function isAwaitingPayment(booking: Booking | undefined): boolean {
+  return booking?.status === "pending_payment" && booking.state !== "PAYMENT_FAILED";
+}
+
 function Centered({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
@@ -194,12 +267,18 @@ export function BookingConfirmation({ code }: { code: string }) {
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
 
+  // Stop polling after PAYMENT_POLL_LIMIT_MS and offer to check again or pay.
+  const [timedOut, setTimedOut] = useState(false);
+  const [pollRound, setPollRound] = useState(0);
+
   const bookingQuery = useQuery<Booking>({
     queryKey: ["bookings", code],
     queryFn: () => clientFetch<Booking>(`/api/bookings/${code}`),
     // Poll while payment is being confirmed (Requirements 8.3, 15.4). Each poll
     // also has the API ask the provider directly, in case the webhook is late.
-    refetchInterval: (query) => (query.state.data?.status === "pending_payment" ? 4_000 : false),
+    // A failed or cancelled payment (state PAYMENT_FAILED) is final: stop.
+    refetchInterval: (query) =>
+      isAwaitingPayment(query.state.data) && !timedOut ? PAYMENT_POLL_MS : false,
     // Keep checking while the tab is hidden (e.g. the Flutterwave tab is in
     // front), so the page is already up to date when the visitor comes back.
     refetchIntervalInBackground: true,
@@ -208,6 +287,37 @@ export function BookingConfirmation({ code }: { code: string }) {
   });
   const booking = bookingQuery.data;
   const paid = booking?.status === "paid" || booking?.status === "checked_in";
+  const paymentFailed = booking?.status === "pending_payment" && booking.state === "PAYMENT_FAILED";
+  const awaiting = isAwaitingPayment(booking);
+
+  useEffect(() => {
+    if (!awaiting) return;
+    const timer = window.setTimeout(() => setTimedOut(true), PAYMENT_POLL_LIMIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [awaiting, pollRound]);
+
+  function checkAgain() {
+    setTimedOut(false);
+    setPollRound((round) => round + 1);
+    void bookingQuery.refetch();
+  }
+
+  // Back from the checkout without paying: Paystack's "Cancel payment" adds
+  // payment=cancelled, Flutterwave adds status=cancelled / failed. Ask the API
+  // to check with the provider and end the wait now, rather than polling a
+  // checkout nobody will complete.
+  const cancelReported = useRef(false);
+  const { refetch } = bookingQuery;
+  useEffect(() => {
+    if (!booking || !awaiting || cancelReported.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const gatewayStatus = (params.get("status") ?? "").toLowerCase();
+    if (params.get("payment") !== "cancelled" && !["cancelled", "failed"].includes(gatewayStatus)) return;
+    cancelReported.current = true;
+    clientFetch(`/api/bookings/${booking.id}/payment/cancel`, { method: "POST" })
+      .catch(() => undefined)
+      .finally(() => void refetch());
+  }, [booking, awaiting, refetch]);
 
   const ticketsQuery = useQuery<Ticket[]>({
     queryKey: ["tickets", booking?.id],
@@ -234,7 +344,7 @@ export function BookingConfirmation({ code }: { code: string }) {
       name: "payment_return_view",
       payment_status: paid
         ? "paid"
-        : ["cancelled", "failed"].includes(gatewayStatus)
+        : ["cancelled", "failed"].includes(gatewayStatus) || params.get("payment") === "cancelled"
           ? "failed"
           : booking.status === "pending_payment"
             ? "pending"
@@ -305,7 +415,15 @@ export function BookingConfirmation({ code }: { code: string }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="rounded-3xl bg-deep p-6 text-hero-foreground sm:p-8">
-        <StatusBanner booking={booking} onPay={payNow} paying={paying} payError={payError} />
+        <StatusBanner
+          booking={booking}
+          onPay={payNow}
+          paying={paying}
+          payError={payError}
+          paymentFailed={paymentFailed}
+          timedOut={timedOut}
+          onCheckAgain={checkAgain}
+        />
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-hero-foreground/15 pt-5">
           <span className="text-xs font-bold uppercase text-hero-foreground/60">Booking reference</span>
           <span className="font-mono text-2xl font-bold tracking-wider">{booking.code}</span>
