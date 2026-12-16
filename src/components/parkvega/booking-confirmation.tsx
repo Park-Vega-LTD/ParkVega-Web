@@ -82,11 +82,6 @@ function formatVisitDate(value: string): string {
   });
 }
 
-/** Last four digits only, so the page never shows a full phone number. */
-function maskPhone(phone: string | null) {
-  return phone ? `••••${phone.replace(/\D/g, "").slice(-4)}` : null;
-}
-
 function TicketQr({ ticket }: { ticket: Ticket }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -306,9 +301,6 @@ export function BookingConfirmation({ code }: { code: string }) {
   }
 
   const tickets = ticketsQuery.data ?? [];
-  const sentTo = [maskPhone(booking.phone) && `WhatsApp (${maskPhone(booking.phone)})`, booking.email && "email"]
-    .filter(Boolean)
-    .join(" and ");
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
@@ -323,9 +315,6 @@ export function BookingConfirmation({ code }: { code: string }) {
           <p className="mt-2 text-sm text-hero-foreground/75">
             Customer ID <span className="font-mono font-semibold text-hero-foreground">{booking.customer_id}</span>
           </p>
-        )}
-        {paid && sentTo && (
-          <p className="mt-3 text-sm text-hero-foreground/75">A copy of this confirmation has been sent to your {sentTo}.</p>
         )}
       </div>
 
