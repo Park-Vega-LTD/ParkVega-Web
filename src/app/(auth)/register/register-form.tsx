@@ -5,10 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Check, CircleAlert, Eye, EyeOff, Loader2 } from "lucide-react";
 
+import { SESSION_KEY } from "@/hooks/use-session";
 import { clientFetch } from "@/lib/api.client";
 import { nextQuery, safeNextPath } from "@/lib/auth-redirect";
 import { normalizeNgPhone } from "@/lib/site";
@@ -67,6 +69,7 @@ const fieldClass = "h-12 rounded-xl bg-background px-4 md:text-base";
 
 export function RegisterForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   // Where to return after sign-up, e.g. the food order or a booking form.
   const next = safeNextPath(useSearchParams().get("next"));
   const [formError, setFormError] = useState<string | null>(null);
@@ -120,7 +123,8 @@ export function RegisterForm() {
       return;
     }
 
-    // Step 3: both succeeded — go back to where the visitor started.
+    // Step 3: both succeeded — refresh the header's cached session and go back to where the visitor started.
+    void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
     router.push(next);
   }
 

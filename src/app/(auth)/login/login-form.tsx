@@ -5,8 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
+import { SESSION_KEY } from "@/hooks/use-session";
 import { clientFetch } from "@/lib/api.client";
 import { nextQuery, safeNextPath } from "@/lib/auth-redirect";
 import type { User } from "@/types/api";
@@ -40,6 +42,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 function LoginFormInner() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -56,10 +59,12 @@ function LoginFormInner() {
     setFormError(null);
 
     try {
-      await clientFetch<{ user: User }>("/api/auth/login", {
+      const { user } = await clientFetch<{ user: User }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify(values),
       });
+      // The header reads the cached session; without this it says "Sign in" for up to a minute.
+      queryClient.setQueryData(SESSION_KEY, user);
 
       const next = searchParams.get("next");
       router.push(safeNextPath(next));

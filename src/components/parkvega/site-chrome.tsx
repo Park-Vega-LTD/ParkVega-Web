@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CookieSettingsButton } from "@/components/analytics/consent-banner";
 import {
   BookOpen,
@@ -11,8 +11,11 @@ import {
   CalendarClock,
   CalendarDays,
   ChevronDown,
+  CircleUserRound,
   Clock3,
   ConciergeBell,
+  LogIn,
+  LogOut,
   MapPin,
   Menu,
   Route,
@@ -29,6 +32,9 @@ import { ParkChat } from "@/components/parkvega/park-chat";
 import { FacebookIcon, InstagramIcon, TikTokIcon, XLogoIcon, YouTubeIcon } from "@/components/parkvega/social-icons";
 import { WhatsAppIcon } from "@/components/parkvega/whatsapp-icon";
 import { Button } from "@/components/ui/button";
+import { useResetSession, useSession } from "@/hooks/use-session";
+import { clientFetch } from "@/lib/api.client";
+import { nextQuery } from "@/lib/auth-redirect";
 import {
   ADDRESS,
   EMAIL,
@@ -175,8 +181,34 @@ function NavDropdown({
   );
 }
 
+/** Pages only a signed-in customer can see, matching PROTECTED in src/proxy.ts. */
+const CUSTOMER_ONLY = ["/my-bookings", "/my-day", "/account", "/ticket"];
+
+/** The signed-in customer, the sign-in link back to this page, and sign-out. */
+function useCustomerAccount() {
+  const { user, isLoading } = useSession();
+  const resetSession = useResetSession();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOut() {
+    setSigningOut(true);
+    // The logout route always succeeds and clears the auth cookies.
+    await clientFetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    resetSession();
+    setSigningOut(false);
+    if (CUSTOMER_ONLY.some((path) => pathname === path || pathname.startsWith(`${path}/`))) router.push("/");
+    router.refresh();
+  }
+
+  const onAuthPage = pathname === "/login" || pathname === "/register";
+  return { user, isLoading, signInHref: `/login${onAuthPage ? "" : nextQuery(pathname)}`, signOut, signingOut };
+}
+
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const account = useCustomerAccount();
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const pathname = usePathname();
   const h = useHours();
@@ -233,6 +265,12 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-1 sm:gap-2">
           <Link href="/my-bookings" className="hidden min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:text-primary-ink sm:flex">My bookings</Link>
+          {account.isLoading ? null : account.user ? <>
+            <Link href="/account" className="hidden min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:text-primary-ink sm:flex"><CircleUserRound className="size-4" aria-hidden="true" /> My account</Link>
+            <Button variant="ghost" size="icon" className="hidden size-11 text-muted-foreground hover:text-primary-ink sm:inline-flex" onClick={account.signOut} disabled={account.signingOut} aria-label="Sign out" title="Sign out"><LogOut className="size-4" aria-hidden="true" /></Button>
+          </> : (
+            <Link href={account.signInHref} className="hidden min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:text-primary-ink sm:flex"><LogIn className="size-4" aria-hidden="true" /> Sign in</Link>
+          )}
           <Button asChild variant="ticket" size="sm" className="h-11"><Link href="/tickets"><Ticket className="size-4" aria-hidden="true" /> Buy Tickets</Link></Button>
           <Button variant="ghost" size="icon" className="xl:hidden" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="mobile-navigation" aria-label={open ? "Close menu" : "Open menu"}>{open ? <X /> : <Menu />}</Button>
         </div>
@@ -265,6 +303,12 @@ export function SiteHeader() {
           <div className="mt-3 grid gap-2 border-t border-border pt-3">
             <Button asChild variant="ticket" className="w-full"><Link href="/tickets" onClick={() => setOpen(false)}><Ticket className="size-4" aria-hidden="true" /> Buy Tickets</Link></Button>
             <Button asChild variant="outline" className="w-full"><Link href="/my-bookings" onClick={() => setOpen(false)}>My bookings</Link></Button>
+            {account.isLoading ? null : account.user ? <>
+              <Button asChild variant="outline" className="w-full"><Link href="/account" onClick={() => setOpen(false)}><CircleUserRound className="size-4" aria-hidden="true" /> My account</Link></Button>
+              <Button variant="ghost" className="w-full" onClick={() => { setOpen(false); void account.signOut(); }} disabled={account.signingOut}><LogOut className="size-4" aria-hidden="true" /> Sign out</Button>
+            </> : (
+              <Button asChild variant="outline" className="w-full"><Link href={account.signInHref} onClick={() => setOpen(false)}><LogIn className="size-4" aria-hidden="true" /> Sign in</Link></Button>
+            )}
           </div>
         </nav>
       )}
@@ -405,7 +449,6 @@ export function SiteFooter() {
       <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center gap-2 border-t border-white/15 pt-8 text-center text-sm uppercase tracking-wider text-hero-foreground/70">
         <p>Copyright © {new Date().getFullYear()} Park Vega. All rights reserved.</p>
         <CookieSettingsButton className="text-xs normal-case tracking-normal text-hero-foreground/70 underline-offset-4 hover:text-hero-foreground hover:underline" />
-        <a href={`${ADMIN_URL}/login`} className="text-xs normal-case tracking-normal text-hero-foreground/40 hover:text-hero-foreground">Staff login</a>
       </div>
     </div>
   </footer>;
