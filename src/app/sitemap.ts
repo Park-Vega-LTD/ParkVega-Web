@@ -1,11 +1,13 @@
 import type { MetadataRoute } from "next";
 
+import { SITE_URL } from "@/lib/site";
+import { attractionPath } from "@/lib/attractions";
 import { publicFetch } from "@/lib/api.server";
 import { isBlogPost, isPublished } from "@/lib/blog";
 import type { Attraction, ContentPage } from "@/types/api";
 
-// Production base URL used for the absolute sitemap entries.
-const BASE_URL = "https://parkvega.com";
+// Preferred public domain, shared with canonicals (see SITE_URL).
+const BASE_URL = SITE_URL;
 
 
 // ISR fetch options matching the public pages (Requirement 4.1).
@@ -24,11 +26,13 @@ const STATIC_ROUTES = [
   "/events",
   "/services",
   "/blog",
+  "/about",
+  "/contact",
 ] as const;
 
 /**
  * Generate the sitemap (Requirement 5.3). Combines the static public routes
- * with dynamic `/attractions/[id]` and `/blog/[slug]` URLs fetched from the
+ * with dynamic `/attractions/[slug]` and `/blog/[slug]` URLs fetched from the
  * REST API. If the REST API is unavailable, the dynamic data degrades to an
  * empty list so the sitemap still contains every static route and the build
  * never crashes.
@@ -50,7 +54,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const attractionEntries: MetadataRoute.Sitemap = attractions
     .filter((attraction) => attraction.status === "ACTIVE")
     .map((attraction) => ({
-      url: `${BASE_URL}/attractions/${attraction.id}`,
+      url: `${BASE_URL}${attractionPath(attraction)}`,
       lastModified: now,
     }));
 

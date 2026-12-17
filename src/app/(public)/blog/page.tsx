@@ -8,6 +8,7 @@ import { SectionHeading } from "@/components/parkvega/page-hero";
 import { publicFetch } from "@/lib/api.server";
 import { excerptOf, isBlogPost, isPublished, postDate } from "@/lib/blog";
 import type { ContentPage } from "@/types/api";
+import { DEFAULT_OG_IMAGE } from "@/lib/site";
 
 // ISR: regenerate the blog listing at most once every 60 seconds (Requirement 4.1).
 export const revalidate = 60;
@@ -18,11 +19,14 @@ export const metadata: Metadata = {
   // Description: 139 chars (<= 160)
   description:
     "Dive into the Park Vega blog for park news, event highlights, visit tips and stories from Agbor's biggest water park in Delta State.",
+  alternates: { canonical: "/blog" },
   openGraph: {
     title: "Blog | Park Vega Waterpark in Agbor",
     description:
       "Park news, event highlights and visit tips from Park Vega in Agbor, Delta State.",
+    url: "/blog",
     type: "website",
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
@@ -51,6 +55,7 @@ export default async function BlogPage() {
     <>
       <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
         <SectionHeading
+          as="h1"
           eyebrow="From the park"
           title="The Park Vega blog."
           description="Fresh news, event recaps and tips to help you make the most of every splash at Park Vega."

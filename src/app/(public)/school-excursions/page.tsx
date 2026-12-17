@@ -9,6 +9,7 @@ import { WhatsAppButton } from "@/components/parkvega/whatsapp-button";
 import { getSpotPhoto } from "@/lib/public-data";
 import { DEFAULT_HERO_PHOTOS } from "@/lib/site-photos";
 import { SCHOOL_PRICING, SCHOOL_SAFETY, TEACHER_CHECKLIST } from "@/lib/visit-content";
+import { DEFAULT_OG_IMAGE } from "@/lib/site";
 
 // ISR: regenerate at most once every 60 seconds (Requirement 4.1).
 export const revalidate = 60;
@@ -26,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: "/school-excursions" },
-    openGraph: { title: TITLE, description: DESCRIPTION, type: "website", images: hero ? [hero.src] : undefined },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/school-excursions", type: "website", images: [hero?.src ?? DEFAULT_OG_IMAGE] },
     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   };
 }
@@ -39,7 +40,7 @@ export default async function SchoolExcursionsPage() {
     <>
       <PageHero
         eyebrow="School excursions & groups"
-        title="A fun, safe day out for pupils."
+        title="School excursions: a fun, safe day out for pupils."
         description="Zero-depth kids' pools, anti-slip floors, lifeguards and life jackets for non-swimmers, with group pricing for schools, churches and corporates of 20+."
         image={hero?.src}
         imageAlt={hero?.alt}

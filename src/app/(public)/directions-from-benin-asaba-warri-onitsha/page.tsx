@@ -8,7 +8,7 @@ import { WhatsAppButton } from "@/components/parkvega/whatsapp-button";
 import { Button } from "@/components/ui/button";
 import { getSpotPhoto } from "@/lib/public-data";
 import { DEFAULT_HERO_PHOTOS } from "@/lib/site-photos";
-import { ADDRESS, MAPS_URL, directionsUrl } from "@/lib/site";
+import { ADDRESS, MAPS_URL, directionsUrl, DEFAULT_OG_IMAGE } from "@/lib/site";
 import { CITY_DIRECTIONS } from "@/lib/visit-content";
 
 // ISR: regenerate at most once every 60 seconds (Requirement 4.1).
@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: "/directions-from-benin-asaba-warri-onitsha" },
-    openGraph: { title: TITLE, description: DESCRIPTION, type: "website", images: hero ? [hero.src] : undefined },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/directions-from-benin-asaba-warri-onitsha", type: "website", images: [hero?.src ?? DEFAULT_OG_IMAGE] },
     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   };
 }

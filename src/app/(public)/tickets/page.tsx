@@ -12,6 +12,7 @@ import { isApiId } from "@/lib/menu";
 import { getRestaurantMenus } from "@/lib/menu-data";
 import { getExtraOpenDates } from "@/lib/public-data";
 import { GROUP_PACKAGES } from "@/lib/visit-content";
+import { DEFAULT_OG_IMAGE } from "@/lib/site";
 
 // ISR: the FAQ block reads staff-managed FAQs, refreshed at most every 60 seconds.
 export const revalidate = 60;
@@ -23,11 +24,14 @@ export const metadata: Metadata = {
   // Description: 148 chars (<= 160)
   description:
     "Book your Park Vega Waterpark visit in Agbor. Pick a date, choose your tickets, and pay securely online to lock in your splash day before you arrive.",
+  alternates: { canonical: "/tickets" },
   openGraph: {
     title: "Buy Tickets | Park Vega Waterpark Agbor",
     description:
       "Pick a date, choose your tickets, and pay securely online to secure your Park Vega visit.",
+    url: "/tickets",
     type: "website",
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",

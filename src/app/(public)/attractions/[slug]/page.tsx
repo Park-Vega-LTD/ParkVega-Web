@@ -1,13 +1,16 @@
 import Image from "next/image";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { CalendarClock, Gauge, Ruler, ShieldCheck, Users } from "lucide-react";
 
 import { ContentUnavailable } from "@/components/parkvega/content-unavailable";
 import { SectionHeading } from "@/components/parkvega/page-hero";
 import { ApiError, isBuildPhase, publicFetch } from "@/lib/api.server";
-import { safetyList } from "@/lib/attractions";
+import { JsonLd } from "@/components/parkvega/json-ld";
+import { ATTRACTION_ID_PATTERN, attractionPath, attractionSlug, safetyList } from "@/lib/attractions";
 import { getAttractionFallbackImage } from "@/lib/public-data";
+import { attractionSchema, breadcrumbSchema } from "@/lib/schema";
+import { DEFAULT_OG_IMAGE } from "@/lib/site";
 import type { Attraction } from "@/types/api";
 
 // ISR: regenerate each attraction detail page at most once every 60 seconds
@@ -21,55 +24,100 @@ const FALLBACK_TITLE = "Attraction | Park Vega Waterpark";
 const FALLBACK_DESCRIPTION =
   "Explore attractions, schedules and thrills at Park Vega Waterpark in Agbor, Delta State.";
 
-/** Truncate text to a maximum length, appending an ellipsis when cut. */
-function truncate(text: string, max: number): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 1).trimEnd()}…`;
+/**
+ * A search-result description: whole sentences that fit in `max` characters,
+ * or, when those would be too short to be useful (under 70), the text cut at a word.
+ */
+function describe(text: string, max = 155): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const sentences = clean.match(/[^.!?]+[.!?]+/g) ?? [];
+  let out = "";
+  for (const sentence of sentences) {
+    const next = (out + sentence).trim();
+    if (next.length > max) break;
+    out = next;
+  }
+  if (out.length >= 70) return out;
+  return `${clean.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+}
+
+/** "Black Hole Slide at Park Vega Waterpark, Agbor", shortened if over 60 characters. */
+function titleFor(name: string): string {
+  const full = `${name} at Park Vega Waterpark, Agbor`;
+  return full.length <= 60 ? full : `${name} | Park Vega Waterpark`;
 }
 
 type PageProps = {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 };
+
+/**
+ * The attraction a URL names: by slug, or by database id for links made
+ * before slugs (`legacy` is then true and the page redirects). Null when none.
+ */
+async function findAttraction(segment: string): Promise<{ attraction: Attraction; legacy: boolean } | null> {
+  try {
+    if (ATTRACTION_ID_PATTERN.test(segment)) {
+      return { attraction: await publicFetch<Attraction>(`/attractions/${segment}`, fetchOpts), legacy: true };
+    }
+    // The list carries every field the page needs (schedules too), and its
+    // cached response is shared with the sitemap and the other attraction pages.
+    const all = await publicFetch<Attraction[]>("/attractions", fetchOpts);
+    const match = all.find((attraction) => attractionSlug(attraction.name) === segment);
+    return match ? { attraction: match, legacy: false } : null;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
 
 /**
  * Pre-render a static page for every attraction at build time. If the REST API
  * is unreachable, return an empty list so the build completes with zero
  * pre-rendered pages and falls back to request-time rendering (Requirement 4.5).
  */
-export async function generateStaticParams(): Promise<{ id: string }[]> {
+export async function generateStaticParams(): Promise<{ slug: string }[]> {
   try {
     const attractions = await publicFetch<Attraction[]>("/attractions", fetchOpts);
-    return attractions.map((attraction) => ({ id: attraction.id }));
+    return attractions.map((attraction) => ({ slug: attractionSlug(attraction.name) })).filter((p) => p.slug);
   } catch {
     return [];
   }
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params;
+  const { slug } = await params;
 
   try {
-    const attraction = await publicFetch<Attraction>(`/attractions/${id}`, fetchOpts);
+    const found = await findAttraction(slug);
+    if (!found) throw new Error("not found");
+    const { attraction } = found;
 
-    const title = truncate(`${attraction.name} | Park Vega`, 60);
-    const description = truncate(
+    const path = attractionPath(attraction);
+    const title = titleFor(attraction.name);
+    const description = describe(
       attraction.description ??
         `Discover ${attraction.name} at Park Vega Waterpark in Agbor, Delta State.`,
-      160,
     );
+    const image = attraction.image_url || DEFAULT_OG_IMAGE;
 
     return {
       title,
       description,
+      alternates: { canonical: path },
       openGraph: {
         title,
         description,
+        url: path,
         type: "article",
+        images: [image],
       },
       twitter: {
         card: "summary_large_image",
         title,
         description,
+        images: [image],
       },
     };
   } catch {
@@ -92,17 +140,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function AttractionDetailPage({ params }: PageProps) {
-  const { id } = await params;
+  const { slug } = await params;
 
-  let attraction: Attraction;
+  let found: Awaited<ReturnType<typeof findAttraction>>;
   try {
-    attraction = await publicFetch<Attraction>(`/attractions/${id}`, fetchOpts);
+    found = await findAttraction(slug);
   } catch (err) {
-    // A 404 from the REST API means the attraction does not exist — render the
-    // Next.js not-found page (Requirement 4.4).
-    if (err instanceof ApiError && err.status === 404) {
-      notFound();
-    }
     // Don't let one failed fetch abort `next build`; ISR replaces this page
     // on a later request. At request time, throw so ISR keeps the last good page.
     if (isBuildPhase()) {
@@ -116,6 +159,11 @@ export default async function AttractionDetailPage({ params }: PageProps) {
     }
     throw err;
   }
+  // No such attraction: the Next.js not-found page (Requirement 4.4).
+  if (!found) notFound();
+  const { attraction } = found;
+  // Links made before slugs used the database id: send them to the slug for good.
+  if (found.legacy) permanentRedirect(attractionPath(attraction));
 
   const heroImage = attraction.image_url || (await getAttractionFallbackImage());
   const schedules = attraction.schedules ?? [];
@@ -123,6 +171,14 @@ export default async function AttractionDetailPage({ params }: PageProps) {
 
   return (
     <>
+      <JsonLd data={attractionSchema(attraction, heroImage)} />
+      <JsonLd
+        data={breadcrumbSchema([
+          { name: "Home", path: "/" },
+          { name: "Attractions", path: "/attractions" },
+          { name: attraction.name, path: attractionPath(attraction) },
+        ])}
+      />
       <section className="px-3 py-3 sm:px-6 sm:py-5">
         <div className="relative mx-auto min-h-[460px] max-w-7xl overflow-hidden rounded-3xl bg-foreground">
           {heroImage && (

@@ -23,12 +23,7 @@ import { publicFetch } from "@/lib/api.server";
 import { DEFAULT_HERO_PHOTOS } from "@/lib/site-photos";
 import { getFromPrice, getSiteSettings, getSpotPhoto, getTicketProducts, publicFetchOpts } from "@/lib/public-data";
 import { waterParkSchema } from "@/lib/schema";
-import {
-  ADDRESS,
-  MAPS_URL,
-  formatNaira,
-  whatsappUrl,
-} from "@/lib/site";
+import { ADDRESS, MAPS_URL, formatNaira, whatsappUrl, DEFAULT_OG_IMAGE } from "@/lib/site";
 import {
   ACCOMMODATION,
   ADD_ONS,
@@ -57,7 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: "/plan-your-visit" },
-    openGraph: { title: TITLE, description: DESCRIPTION, type: "website", images: hero ? [hero.src] : undefined },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/plan-your-visit", type: "website", images: [hero?.src ?? DEFAULT_OG_IMAGE] },
     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   };
 }

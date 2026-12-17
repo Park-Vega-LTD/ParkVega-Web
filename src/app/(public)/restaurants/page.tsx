@@ -12,6 +12,7 @@ import { getRestaurantMenus } from "@/lib/menu-data";
 import { getExtraOpenDates, getPageImages, spotPhotos } from "@/lib/public-data";
 import type { Photo } from "@/lib/site-photos";
 import { cn } from "@/lib/utils";
+import { DEFAULT_OG_IMAGE } from "@/lib/site";
 
 // ISR: regenerate the restaurants page at most once every 60 seconds (Requirement 4.1).
 export const revalidate = 60;
@@ -29,12 +30,14 @@ export async function generateMetadata(): Promise<Metadata> {
     // Description: 139 chars (<= 160)
     description:
       "Browse Park Vega's restaurants and their menus—Nigerian classics, family favourites, cool drinks and quick snacks served across the park.",
+    alternates: { canonical: "/restaurants" },
     openGraph: {
       title: "Restaurants & Menus | Park Vega Waterpark",
       description:
         "Nigerian classics, family favourites, cool drinks and quick snacks served across Park Vega in Agbor, Delta State.",
+      url: "/restaurants",
       type: "website",
-      images: shareImage ? [shareImage.src] : undefined,
+      images: [shareImage?.src ?? DEFAULT_OG_IMAGE],
     },
     twitter: {
       card: "summary_large_image",

@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 import { MAPS_URL, TOWN, formatNaira, shortDays, whatsappUrl } from "@/lib/site";
 import type { PageImage, SiteSettings } from "@/types/api";
 
+/** Used when staff save a hero photo without alt text, so it is never blank. */
+const HERO_ALT = "Guests enjoying the pools and slides at Park Vega Waterpark in Agbor, Delta State";
+
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
@@ -57,7 +60,7 @@ export function Billboard({
     const chosen = heroImages[index];
     const image = chosen?.url || (index === 0 ? settings.hero_image_url : null) || undefined;
     if (!image && index > 0) return [];
-    return [{ ...slide, image, alt: chosen?.alt_text ?? "" }];
+    return [{ ...slide, image, alt: chosen?.alt_text?.trim() || HERO_ALT }];
   });
   return (
     <HeroCarousel

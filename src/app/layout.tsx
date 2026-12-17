@@ -28,7 +28,7 @@ const nunitoSans = Nunito_Sans({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Park Vega Waterpark – Agbor, Delta State | Tickets from ₦20,000",
+    default: "Park Vega Waterpark – Agbor, Delta State | From ₦20,000",
     template: "%s",
   },
   description:

@@ -6,14 +6,15 @@
  * the fallbacks until the staff CMS exposes editable site settings.
  */
 
-export const SITE_URL = "https://parkvega.com";
+/** Preferred public domain: canonicals, sitemap, robots.txt and schema all use it. */
+export const SITE_URL = "https://www.parkvegawaterpark.com";
 
 /** The staff console (parkvega-admin), a separate app. */
-export const ADMIN_URL = (process.env.NEXT_PUBLIC_ADMIN_URL ?? "https://admin.parkvega.com").replace(/\/$/, "");
+export const ADMIN_URL = (process.env.NEXT_PUBLIC_ADMIN_URL ?? "https://admin.parkvegawaterpark.com").replace(/\/$/, "");
 
 export const PHONE_DISPLAY = "+234 802 444 0445";
 export const PHONE_E164 = "+2348024440445";
-export const EMAIL = "info@parkvega.com";
+export const EMAIL = "info@parkvegawaterpark.com";
 
 export const ADDRESS =
   "ParkVega Street, Ewuru Road, off Km 68 Benin–Asaba Expressway, Agbor, Delta State";
@@ -131,3 +132,7 @@ export function normalizeNgPhone(input: string): string | null {
   const match = input.replace(/[\s()-]/g, "").match(/^(?:\+?234|0)?([789][01]\d{8})$/);
   return match ? `+234${match[1]}` : null;
 }
+
+/** Share image for pages with no photo of their own (1200 x 630). */
+export const DEFAULT_OG_IMAGE =
+  "https://res.cloudinary.com/rlenhslv/image/upload/c_fill,w_1200,h_630,q_auto/v1794922625/parkvega/site/photos/heroes/plan-your-visit.jpg";

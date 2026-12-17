@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Gauge, Ruler, ShieldCheck, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { attractionPath } from "@/lib/attractions";
 import type { Attraction } from "@/types/api";
 
 export function AttractionCard({
@@ -55,7 +56,7 @@ export function AttractionCard({
           })}
         </ul>
         <Button asChild variant="outline" className="mt-6 w-full">
-          <Link href={`/attractions/${attraction.id}`}>View details</Link>
+          <Link href={attractionPath(attraction)}>View details</Link>
         </Button>
       </div>
     </article>

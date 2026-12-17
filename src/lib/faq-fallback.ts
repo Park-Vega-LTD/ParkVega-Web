@@ -144,7 +144,7 @@ function sharedFaqs(fromPrice: number): [string, string][] {
   return [
     [
       "How much is Park Vega Waterpark ticket?",
-      `Entry is ${formatNaira(fromPrice)} per person and gives you unlimited access to every attraction from ${OPEN_HOURS}. Children under 90cm get in free. Buy online at parkvega.com/tickets.`,
+      `Entry is ${formatNaira(fromPrice)} per person and gives you unlimited access to every attraction from ${OPEN_HOURS}. Children under 90cm get in free. Buy online at www.parkvegawaterpark.com/tickets.`,
     ],
     OPENING_HOURS,
     [

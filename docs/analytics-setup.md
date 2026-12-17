@@ -125,7 +125,7 @@ marked **Estimate**).
 
 - **Tag every campaign link** with `utm_source`, `utm_medium` and
   `utm_campaign` (lower case, no spaces), e.g.
-  `https://parkvega.com/tickets?utm_source=facebook&utm_medium=paid_social&utm_campaign=dec-promo`.
+  `https://www.parkvegawaterpark.com/tickets?utm_source=facebook&utm_medium=paid_social&utm_campaign=dec-promo`.
   Use `utm_medium=whatsapp` for WhatsApp broadcasts, `email` for emails,
   `sms` for texts, `qr` for flyers.
 - Untagged visits are worked out from ad click ids (`gclid`, `fbclid`,
@@ -203,10 +203,10 @@ not add one to GTM.
 
 ## Search Console
 
-Verify `https://parkvega.com` as a **Domain property** with the DNS TXT record
+Verify `parkvegawaterpark.com` as a **Domain property** with the DNS TXT record
 Google gives you (covers www and all subdomains). Only if DNS is not possible,
 use the HTML-tag method and put the token in `NEXT_PUBLIC_GSC_VERIFICATION`.
-Then submit `https://parkvega.com/sitemap.xml`.
+Then submit `https://www.parkvegawaterpark.com/sitemap.xml`.
 
 ## Consent
 

@@ -37,8 +37,8 @@ import {
   getSiteSettings,
   spotPhotos,
 } from "@/lib/public-data";
-import { eventSchemas, waterParkSchema } from "@/lib/schema";
-import { formatNaira, shortDays } from "@/lib/site";
+import { eventSchemas, organizationSchema, waterParkSchema, webSiteSchema } from "@/lib/schema";
+import { formatNaira, shortDays, DEFAULT_OG_IMAGE } from "@/lib/site";
 import type { Attraction, Event } from "@/types/api";
 
 // ISR: regenerate the homepage at most once every 60 seconds (Requirement 4.1).
@@ -49,13 +49,22 @@ export const revalidate = 60;
 export async function generateMetadata(): Promise<Metadata> {
   const [fromPrice, settings] = await Promise.all([getFromPrice(), getSiteSettings()]);
   const price = formatNaira(fromPrice);
-  const title = `Park Vega Waterpark – Agbor, Delta State | Tickets from ${price}`;
-  const description = `Wave pool, thrill slides and kids' splash zones in Agbor, Delta State. Open ${shortDays(settings.opening_days)}, ${settings.opening_hours}. Tickets from ${price} – buy online.`;
+  // Kept under 60 characters so Google shows it in full.
+  const title = `Park Vega Waterpark – Agbor, Delta State | From ${price}`;
+  // Opening days/hours are staff-edited, so keep the snippet under ~155 chars
+  // (Google truncates longer ones): drop the hours, then the days, if needed.
+  const lead = "Wave pool, thrill slides and kids' splash zones in Agbor, Delta State.";
+  const tail = `Tickets from ${price} online.`;
+  const days = shortDays(settings.opening_days);
+  const description =
+    [`${lead} Open ${days}, ${settings.opening_hours}. ${tail}`, `${lead} Open ${days}. ${tail}`].find(
+      (d) => d.length <= 155,
+    ) ?? `${lead} ${tail}`;
   return {
     title,
     description,
     alternates: { canonical: "/" },
-    openGraph: { title, description, type: "website", images: settings.hero_image_url ? [settings.hero_image_url] : undefined },
+    openGraph: { title, description, url: "/", type: "website", images: [settings.hero_image_url || DEFAULT_OG_IMAGE] },
     twitter: { card: "summary_large_image", title, description },
   };
 }
@@ -133,6 +142,8 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd data={webSiteSchema()} />
+      <JsonLd data={organizationSchema()} />
       <JsonLd data={waterParkSchema(fromPrice)} />
       {eventSchemas(events, fromPrice, todayStr).map((schema, index) => (
         <JsonLd key={index} data={schema} />

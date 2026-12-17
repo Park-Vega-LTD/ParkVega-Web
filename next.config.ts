@@ -30,12 +30,12 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "parkvega.com",
+        hostname: "parkvegawaterpark.com",
         pathname: "/**",
       },
       {
         protocol: "https",
-        hostname: "*.parkvega.com",
+        hostname: "*.parkvegawaterpark.com",
         pathname: "/**",
       },
       {
@@ -46,10 +46,35 @@ const nextConfig: NextConfig = {
     ],
     minimumCacheTTL: 3600,
   },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // No other site may show these pages inside a frame (clickjacking).
+          // frame-ancestors is the modern form; X-Frame-Options covers older browsers.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          // Pages opened from here (WhatsApp, Maps, payment) get no handle back
+          // to this window. Safe because payment is a full-page redirect, not a popup.
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     // Staff tools moved to the parkvega-admin app; keep old bookmarks working.
-    const adminUrl = (process.env.NEXT_PUBLIC_ADMIN_URL ?? "https://admin.parkvega.com").replace(/\/$/, "");
+    const adminUrl = (process.env.NEXT_PUBLIC_ADMIN_URL ?? "https://admin.parkvegawaterpark.com").replace(/\/$/, "");
     return [
+      // One preferred domain for Google: send the bare domain to www.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "parkvegawaterpark.com" }],
+        destination: "https://www.parkvegawaterpark.com/:path*",
+        permanent: true,
+      },
       { source: "/admin/:path*", destination: `${adminUrl}/admin/:path*`, permanent: false },
       { source: "/staff/:path*", destination: `${adminUrl}/staff/:path*`, permanent: false },
     ];

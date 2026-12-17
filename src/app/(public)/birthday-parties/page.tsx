@@ -12,6 +12,7 @@ import { WhatsAppButton } from "@/components/parkvega/whatsapp-button";
 import { getPageImages, spotPhotos } from "@/lib/public-data";
 import { DEFAULT_HERO_PHOTOS } from "@/lib/site-photos";
 import { BIRTHDAY_PACKAGES } from "@/lib/visit-content";
+import { DEFAULT_OG_IMAGE } from "@/lib/site";
 
 // ISR: regenerate at most once every 60 seconds (Requirement 4.1).
 export const revalidate = 60;
@@ -35,7 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: "/birthday-parties" },
-    openGraph: { title: TITLE, description: DESCRIPTION, type: "website", images: hero ? [hero.src] : undefined },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/birthday-parties", type: "website", images: [hero?.src ?? DEFAULT_OG_IMAGE] },
     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   };
 }
@@ -55,7 +56,7 @@ export default async function BirthdayPartiesPage() {
     <>
       <PageHero
         eyebrow="Birthday parties"
-        title="Turn a birthday into a splash day."
+        title="Birthday parties that turn into splash days."
         description="Book a private cabana, add food and drinks, and let the party loose on every slide. We'll plan it all with you on WhatsApp."
         image={hero?.src}
         imageAlt={hero?.alt}

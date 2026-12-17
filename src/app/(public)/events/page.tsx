@@ -10,6 +10,7 @@ import { EventCalendar } from "@/components/parkvega/event-calendar";
 import { getExtraOpenDates, getFromPrice } from "@/lib/public-data";
 import { eventSchemas } from "@/lib/schema";
 import type { Event, EventSession } from "@/types/api";
+import { DEFAULT_OG_IMAGE } from "@/lib/site";
 
 // ISR: regenerate the events page at most once every 60 seconds (Requirement 4.1).
 export const revalidate = 60;
@@ -20,11 +21,14 @@ export const metadata: Metadata = {
   // Description: 139 chars (<= 160)
   description:
     "See upcoming Park Vega events and special park days in Agbor, Delta State. Check session availability and book your tickets before they sell out.",
+  alternates: { canonical: "/events" },
   openGraph: {
     title: "Events | Park Vega Waterpark in Agbor",
     description:
       "Upcoming events, celebrations and special park days at Park Vega in Agbor, Delta State.",
+    url: "/events",
     type: "website",
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
@@ -101,6 +105,7 @@ export default async function EventsPage() {
       ))}
       <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
         <SectionHeading
+          as="h1"
           eyebrow="Save the date"
           title="What's coming up at the park."
           description="Special park days, celebrations and family experiences worth marking in your calendar. Check each session's availability and grab your tickets early."

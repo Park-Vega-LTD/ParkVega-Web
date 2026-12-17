@@ -14,7 +14,9 @@ type NetworkInformation = { saveData?: boolean; effectiveType?: string };
 function sizedVideoUrl(src: string): string {
   const match = src.match(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(v\d+\/.+)$/);
   if (!match) return src;
-  const width = window.innerWidth < 768 ? 720 : 960;
+  // Phones get 540px wide (about 1.45 MB, against 2.5 MB at 720px): the video
+  // sits behind text and a dark overlay, so the lower resolution does not show.
+  const width = window.innerWidth < 768 ? 540 : 960;
   return `${match[1]}q_auto:eco,w_${width}/${match[2]}`;
 }
 

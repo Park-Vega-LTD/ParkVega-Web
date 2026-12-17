@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
 
-// Production base URL used for the sitemap reference.
-const BASE_URL = "https://parkvega.com";
+import { SITE_URL } from "@/lib/site";
+
+// Preferred public domain, shared with canonicals (see SITE_URL).
+const BASE_URL = SITE_URL;
 
 /**
  * Generate robots rules (Requirement 5.4). Disallow crawling of the admin,

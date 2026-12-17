@@ -374,6 +374,10 @@ export function GettingHereSection() {
 /** Real Park Vega photo behind the videos band. */
 const VIDEOS_BACKDROP =
   "https://res.cloudinary.com/rlenhslv/image/upload/v1794922625/parkvega/site/photos/heroes/plan-your-visit.jpg";
+/** Alt text for a staff-chosen photo saved without one. */
+const PARK_ALT = "Park Vega Waterpark in Agbor, Delta State";
+const VIDEOS_BACKDROP_ALT =
+  "Kids' splash pad with colourful water sprayers and slide towers at Park Vega Waterpark, Agbor";
 
 export function VideosSection({
   block,
@@ -386,7 +390,7 @@ export function VideosSection({
   return (
     <section id="park-videos" aria-labelledby="videos-title" className="scroll-mt-24 px-3 py-10 sm:px-6 sm:py-14">
       <div className="relative mx-auto max-w-7xl overflow-hidden rounded-3xl bg-deep">
-        <Image src={backdrop?.src ?? VIDEOS_BACKDROP} alt="" fill sizes="100vw" className="object-cover" />
+        <Image src={backdrop?.src ?? VIDEOS_BACKDROP} alt={backdrop ? backdrop.alt || PARK_ALT : VIDEOS_BACKDROP_ALT} fill sizes="100vw" className="object-cover" />
         {/* Darker on the text side, lighter behind the videos so the park shows through. */}
         <div
           aria-hidden="true"

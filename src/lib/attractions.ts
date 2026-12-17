@@ -22,3 +22,22 @@ export function safetyList(attraction: Attraction) {
     .map((line) => line.replace(/^[-•*]\s*/, "").trim())
     .filter(Boolean);
 }
+
+/** Database ids: old attraction links used these and now redirect to the slug. */
+export const ATTRACTION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** URL slug from an attraction's name, e.g. "Black Hole Slide" -> "black-hole-slide". */
+export function attractionSlug(name: string) {
+  return name
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** The public path of an attraction's page. */
+export function attractionPath(attraction: Pick<Attraction, "id" | "name">) {
+  return `/attractions/${attractionSlug(attraction.name) || attraction.id}`;
+}

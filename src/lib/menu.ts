@@ -28,7 +28,7 @@ export function isMenuPhoto(url: string | null): url is string {
     const { protocol, hostname } = new URL(url);
     return (
       protocol === "https:" &&
-      (hostname === "res.cloudinary.com" || hostname === "parkvega.com" || hostname.endsWith(".parkvega.com"))
+      (hostname === "res.cloudinary.com" || hostname === "parkvegawaterpark.com" || hostname.endsWith(".parkvegawaterpark.com"))
     );
   } catch {
     return false;

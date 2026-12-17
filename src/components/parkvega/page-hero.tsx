@@ -69,10 +69,13 @@ export function PageHero({
 }
 
 export function SectionHeading({
+  as: Heading = "h2",
   eyebrow,
   title,
   description,
 }: {
+  /** "h1" when this is the page's main heading (pages without a PageHero). */
+  as?: "h1" | "h2";
   eyebrow: string;
   title: string;
   description?: string;
@@ -83,14 +86,14 @@ export function SectionHeading({
         {eyebrow}
       </span>
       {/* Word-by-word reveal; the spans are inline-block so the heading still wraps and reads normally. */}
-      <h2 data-reveal="words" className="mt-2 max-w-3xl text-balance text-[1.75rem] font-bold leading-tight sm:text-4xl">
+      <Heading data-reveal="words" className="mt-2 max-w-3xl text-balance text-[1.75rem] font-bold leading-tight sm:text-4xl">
         {title.split(" ").map((word, i) => (
           <Fragment key={i}>
             {i > 0 && " "}
             <span style={{ "--w": i } as CSSProperties}>{word}</span>
           </Fragment>
         ))}
-      </h2>
+      </Heading>
       {description && (
         <p
           data-reveal

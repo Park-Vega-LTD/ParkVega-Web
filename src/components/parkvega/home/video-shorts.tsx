@@ -52,7 +52,7 @@ function VideoCard({ video }: { video: ParkVideo }) {
               {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own vertical thumbnail; lazy-loaded */}
               <img
                 src={`https://i.ytimg.com/vi/${video.id}/oar2.jpg`}
-                alt=""
+                alt={`Park Vega Waterpark video: ${video.title}`}
                 loading="lazy"
                 decoding="async"
                 className="absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"

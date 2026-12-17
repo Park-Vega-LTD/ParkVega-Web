@@ -327,6 +327,8 @@ const footerColumns = [
       // No standalone terms page yet; the prohibited-items rules are the closest match.
       { label: "T & C", to: "/plan-your-visit#prohibited" },
       { label: "Restaurant", to: "/restaurants" },
+      { label: "About Us", to: "/about" },
+      { label: "Contact", to: "/contact" },
     ],
   },
   {

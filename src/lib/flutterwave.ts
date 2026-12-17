@@ -22,9 +22,9 @@ export function verifyWebhookHash(verifHash: string | null): boolean {
  * back to this URL — the public booking confirmation page, which works for
  * guests without an account.
  *
- * @param origin  - The scheme + host of the Next.js app (e.g. "https://parkvega.com")
+ * @param origin  - The scheme + host of the Next.js app (e.g. "https://parkvegawaterpark.com")
  * @param bookingId - The booking ID used to construct the ticket path
- * @returns Full absolute URL, e.g. "https://parkvega.com/booking/PV-0123456789"
+ * @returns Full absolute URL, e.g. "https://parkvegawaterpark.com/booking/PV-0123456789"
  */
 export function buildRedirectUrl(origin: string, bookingId: string): string {
   return `${origin}/booking/${bookingId}`

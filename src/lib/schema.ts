@@ -7,7 +7,7 @@ import {
   SOCIAL_LINKS,
   formatNaira,
 } from "@/lib/site";
-import type { Event, FAQ } from "@/types/api";
+import type { Attraction, Event, FAQ } from "@/types/api";
 
 /**
  * schema.org builders (brief §5). Search engines and AI assistants read these
@@ -29,11 +29,33 @@ const PLACE = {
   },
 };
 
+const ORGANIZATION_ID = `${SITE_URL}/#organization`;
+const LOGO_URL = `${SITE_URL}/brand/park-vega-logo.png`;
+
+/** Who runs the site: lets search engines and AI assistants tie the brand, logo and profiles together. */
+export function organizationSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": ORGANIZATION_ID,
+    name: "Park Vega Waterpark",
+    url: SITE_URL,
+    logo: LOGO_URL,
+    email: EMAIL,
+    telephone: PHONE_E164,
+    address: PLACE.address,
+    sameAs: SOCIAL_LINKS.flatMap((social) => (social.url ? [social.url] : [])),
+  };
+}
+
 export function waterParkSchema(fromPrice: number) {
   return {
     "@context": "https://schema.org",
-    "@type": "WaterPark",
+    // AmusementPark is a LocalBusiness type; WaterPark on its own is not.
+    "@type": ["WaterPark", "AmusementPark"],
     "@id": `${SITE_URL}/#waterpark`,
+    parentOrganization: { "@id": ORGANIZATION_ID },
+    image: LOGO_URL,
     name: "Park Vega Waterpark",
     slogan: "Delivering Your Kind Of Fun",
     url: SITE_URL,
@@ -52,6 +74,48 @@ export function waterParkSchema(fromPrice: number) {
         closes: "18:00",
       },
     ],
+  };
+}
+
+/** The site as a whole, tied to the organization that runs it. */
+export function webSiteSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${SITE_URL}/#website`,
+    name: "Park Vega Waterpark",
+    url: SITE_URL,
+    inLanguage: "en-NG",
+    publisher: { "@id": ORGANIZATION_ID },
+  };
+}
+
+/** One ride or zone, placed inside the park. */
+export function attractionSchema(
+  attraction: Pick<Attraction, "name" | "description">,
+  image: string | null,
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "TouristAttraction",
+    name: attraction.name,
+    ...(attraction.description ? { description: attraction.description } : {}),
+    ...(image?.startsWith("http") ? { image } : {}),
+    containedInPlace: { "@id": `${SITE_URL}/#waterpark` },
+  };
+}
+
+/** Breadcrumb trail; paths are site-relative ("/attractions"). */
+export function breadcrumbSchema(items: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: `${SITE_URL}${item.path === "/" ? "" : item.path}`,
+    })),
   };
 }
 

@@ -43,7 +43,7 @@ import {
   type ServiceItem,
   type ServiceTone,
 } from "@/lib/services-content";
-import { whatsappUrl } from "@/lib/site";
+import { whatsappUrl, DEFAULT_OG_IMAGE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import type { ContentPage } from "@/types/api";
 
@@ -73,7 +73,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: "/services" },
-    openGraph: { title: TITLE, description: DESCRIPTION, type: "website", images: hero ? [hero.src] : undefined },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: "/services", type: "website", images: [hero?.src ?? DEFAULT_OG_IMAGE] },
     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   };
 }
@@ -163,7 +163,7 @@ export default async function ServicesPage() {
     <>
       <PageHero
         eyebrow="Guest services"
-        title="Everything taken care of, so you just play."
+        title="Guest services that take care of everything, so you just play."
         description="Private cabanas, all-day dining, lifeguards on every pool and group hosting for parties, schools and companies. Here's how we look after you at Park Vega."
         image={hero?.src}
         imageAlt={hero?.alt}

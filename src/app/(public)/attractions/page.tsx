@@ -6,6 +6,7 @@ import { SectionHeading } from "@/components/parkvega/page-hero";
 import { publicFetch } from "@/lib/api.server";
 import { getAttractionFallbackImage } from "@/lib/public-data";
 import type { Attraction } from "@/types/api";
+import { DEFAULT_OG_IMAGE } from "@/lib/site";
 
 // ISR: regenerate the attractions page at most once every 60 seconds (Requirement 4.1).
 export const revalidate = 60;
@@ -16,11 +17,14 @@ export const metadata: Metadata = {
   // Description: 134 chars (<= 160)
   description:
     "Explore every Park Vega attraction—thrill rides, family pools, kids zones and relaxing spots—and find the perfect splash for your day.",
+  alternates: { canonical: "/attractions" },
   openGraph: {
     title: "Attractions | Park Vega Waterpark in Agbor",
     description:
       "Thrill rides, family pools, kids zones and relaxing spots at Park Vega in Agbor, Delta State.",
+    url: "/attractions",
     type: "website",
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
@@ -48,6 +52,7 @@ export default async function AttractionsPage() {
     <>
       <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
         <SectionHeading
+          as="h1"
           eyebrow="Find your kind of fun"
           title="Every way to splash at Park Vega."
           description="Browse the full line-up and filter by the kind of adventure you're after—from heart-racing thrills to gentle family zones."
