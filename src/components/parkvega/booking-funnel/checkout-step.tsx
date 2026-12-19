@@ -328,8 +328,7 @@ export function CheckoutStep({
               <span>{formatNaira(total)}</span>
             </div>
             <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
-              Valid for entry on your visit date. Park Vega opens Thursdays,
-              Fridays, Saturdays, Sundays and public holidays, 11am – 6pm.
+              Valid for entry on your visit date. Park Vega opens 11am – 6pm.
               {foodLines.length > 0
                 ? ` Food can be cancelled up to ${CANCEL_CUTOFF_HOURS} hours before pickup; all payments are valid for 3 months.`
                 : null}

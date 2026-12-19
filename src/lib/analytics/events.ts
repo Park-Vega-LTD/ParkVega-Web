@@ -7,9 +7,11 @@
  * - Nothing that identifies a person: no names, phone numbers, emails or
  *   booking codes. Ticket products, dates and counts only.
  * - Nothing is pushed unless the visitor allowed analytics or advertising.
- * - `purchase` and `refund` are NOT sent from the browser. The API sends them
- *   to GA4 once the payment provider has confirmed the money (see
- *   park-vega-services ConversionEventsService), so GA4 revenue matches ours.
+ * - GA4's `purchase` and `refund` come from the API once the payment provider
+ *   has confirmed the money (see park-vega-services ConversionEventsService),
+ *   so GA4 revenue matches ours. The browser also pushes `purchase`, once per
+ *   booking, when the confirmation page sees the payment settled, for ad
+ *   conversion tags in GTM. It must NOT be sent to GA4 (that would count twice).
  *
  * GTM picks these up as custom events (docs/analytics-setup.md).
  */
@@ -55,6 +57,18 @@ export type AnalyticsEvent =
       payment_type: "online_gateway";
     }
   | { name: "checkout_error"; step: "create_booking" | "start_payment" }
+  /**
+   * Payment confirmed, seen on the confirmation page after the gateway.
+   * Sent at most once per booking per browser (see trackPurchaseOnce).
+   * transaction_id is the booking's internal id, never its booking code.
+   */
+  | {
+      name: "purchase";
+      transaction_id: string;
+      value: number;
+      visit_date: string;
+      items: Array<Omit<AnalyticsItem, "price"> & { price?: number }>;
+    }
   /** The visitor came back from the payment page. Not a purchase: the API reports that. */
   | { name: "payment_return_view"; payment_status: "paid" | "pending" | "failed" | "other" }
   // Leads
@@ -75,6 +89,7 @@ const ECOMMERCE_EVENTS = new Set<AnalyticsEventName>([
   "add_to_cart",
   "begin_checkout",
   "add_payment_info",
+  "purchase",
 ]);
 
 export function track(event: AnalyticsEvent) {
@@ -84,20 +99,47 @@ export function track(event: AnalyticsEvent) {
 
   const { name, ...params } = event;
   if (ECOMMERCE_EVENTS.has(name)) {
-    const { items, value, ...rest } = params as {
+    const { items, value, transaction_id, ...rest } = params as {
       items: unknown[];
       value?: number;
+      transaction_id?: string;
     } & Record<string, unknown>;
     // GTM keeps ecommerce data between pushes unless it is cleared first.
     pushDataLayer({ event: "pv_clear_ecommerce", ecommerce: null });
     pushDataLayer({
       event: name,
-      ecommerce: { currency: CURRENCY, ...(value !== undefined ? { value } : {}), items },
+      ecommerce: {
+        currency: CURRENCY,
+        ...(transaction_id !== undefined ? { transaction_id } : {}),
+        ...(value !== undefined ? { value } : {}),
+        items,
+      },
       pv: rest,
     });
     return;
   }
   pushDataLayer({ event: name, pv: params });
+}
+
+const PURCHASE_SENT_PREFIX = "pv_purchase_sent:";
+
+/**
+ * Push `purchase` for a booking unless this browser already did. The mark is
+ * written before the push, so a refresh, a second tab or a later visit to the
+ * same confirmation link never sends it again. If storage is unavailable the
+ * event is skipped: a missed conversion is better than a doubled one.
+ */
+export function trackPurchaseOnce(event: Extract<AnalyticsEvent, { name: "purchase" }>): boolean {
+  if (typeof window === "undefined") return false;
+  const key = PURCHASE_SENT_PREFIX + event.transaction_id;
+  try {
+    if (window.localStorage.getItem(key)) return false;
+    window.localStorage.setItem(key, String(Date.now()));
+  } catch {
+    return false;
+  }
+  track(event);
+  return true;
 }
 
 // ---------------------------------------------------------------------------

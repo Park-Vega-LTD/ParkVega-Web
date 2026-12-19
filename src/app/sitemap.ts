@@ -28,6 +28,7 @@ const STATIC_ROUTES = [
   "/blog",
   "/about",
   "/contact",
+  "/privacy-policy",
 ] as const;
 
 /**

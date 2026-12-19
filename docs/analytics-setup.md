@@ -1,8 +1,9 @@
-# Analytics setup (GTM, GA4, Google Ads, Clarity, Search Console, consent)
+# Analytics setup (GTM, GA4, Google Ads, TikTok, Meta, Clarity, Search Console, consent)
 
 The site loads nothing third-party until a visitor accepts the cookie banner.
-After that it loads Google Tag Manager (analytics or advertising allowed) and
-Microsoft Clarity (analytics allowed, public pages only). The code lives in
+After that it loads Google Tag Manager (analytics or advertising allowed),
+Microsoft Clarity (analytics allowed, public pages only) and the TikTok and
+Meta (Facebook) Pixels (advertising allowed, public pages only). The code lives in
 `src/components/analytics/` and `src/lib/analytics/`.
 
 ## What the site pushes to the dataLayer
@@ -74,9 +75,22 @@ every other parameter is under `pv`.
 | `get_directions` | Any Google Maps link | `link_placement`, `origin_city` |
 | `food_order_placed` | Food order accepted | `value`, `item_count`, `payment_mode` |
 
-**`purchase` and `refund` are sent by the API, not the browser** (GA4
-Measurement Protocol, after the payment provider confirms the money; see
-"Server-side purchase events" below). Do not create a browser purchase tag.
+**GA4's `purchase` and `refund` are sent by the API** (GA4 Measurement
+Protocol, after the payment provider confirms the money; see "Server-side
+purchase events" below).
+
+The browser also pushes **`purchase`** for ad conversion tags. It fires once,
+on `/booking/[code]`, when the visitor is back from the gateway and the booking
+shows as **paid**, never on the Pay button. Each booking is remembered in
+`localStorage` (`pv_purchase_sent:<booking id>`) and the gateway parameters are
+removed from the address, so a refresh, a second tab or reopening the
+confirmation link never sends it again. Parameters: `ecommerce.{transaction_id
+(booking id), value, currency, items}`, `pv.visit_date`.
+
+- Trigger any purchase/conversion tag on Custom Event `purchase`, **not** on
+  `add_payment_info` or a click on the Pay button.
+- Keep `purchase` out of the `CE - pv events` regex below and out of every
+  GA4 tag: GA4 already gets it from the API and would count it twice.
 
 GTM setup for these:
 
@@ -159,8 +173,9 @@ marked **Estimate**).
 
 ## Google Ads (the "Google pixel")
 
-Park Vega advertises on Google only. **No Meta (Facebook) Pixel is used**; do
-not add one to GTM.
+Park Vega advertises on Google, TikTok and Meta (see "TikTok Pixel" and
+"Meta (Facebook) Pixel" below). Those two pixels are loaded by the site
+itself; do not add either one to GTM.
 
 1. Site env: set `NEXT_PUBLIC_GOOGLE_ADS_ID=AW-…` (Google Ads → Tools → Data
    manager → Google tag, or any conversion action's tag setup) and raise
@@ -189,6 +204,44 @@ not add one to GTM.
    already keeps `gclid`, `gbraid` and `wbraid` in redacted URLs and uses them
    for the "Where bookings come from" channel report.
 
+## TikTok Pixel
+
+The pixel is loaded by the site itself, not through GTM, so it can be kept off
+private pages (TikTok reads the raw page URL).
+
+1. Site env: set `NEXT_PUBLIC_TIKTOK_PIXEL_ID` (TikTok Events Manager → your
+   pixel, "Park Vega Waterpark": `DCI7HMJC77UF5JHUQV0G`) and raise
+   `NEXT_PUBLIC_CONSENT_VERSION` by one. The banner then shows the
+   "Advertising" choice naming TikTok.
+2. It loads only after the visitor allows advertising, sends a `page` view on
+   every route, and never runs on `/booking`, `/ticket`, `/my-bookings`,
+   `/my-day`, `/account`, `/login`, `/register` (moving into one reloads the
+   page without it). Withdrawing advertising deletes `_ttp`,
+   `_tt_enable_cookie` and `ttcsid*`.
+3. **Do not paste TikTok's base code into GTM or the page head** as well: it
+   would load without consent and count every page twice.
+4. Purchases are not sent to TikTok yet. When they are, send them only once
+   the payment is confirmed, as for Google Ads.
+5. TikTok's `ttclid` is already kept in redacted URLs and used for the
+   "Where bookings come from" channel report.
+
+## Meta (Facebook) Pixel
+
+Same rules as the TikTok Pixel: loaded by the site, not GTM.
+
+1. Site env: set `NEXT_PUBLIC_META_PIXEL_ID` (Meta Events Manager → Data
+   sources → your pixel; the long number) and raise
+   `NEXT_PUBLIC_CONSENT_VERSION` by one if it was not raised with TikTok.
+2. It loads only after the visitor allows advertising and sends one
+   `PageView` per route. Meta's own history tracking (`disablePushState`) and
+   automatic button/form scanning (`autoConfig`) are off, so nothing is
+   counted twice and nothing typed is read. Never on private pages; moving
+   into one reloads the page without it. Withdrawing advertising deletes
+   `_fbp` and `_fbc`.
+3. Do not paste Meta's base code into GTM or the page head as well.
+4. Purchases are not sent to Meta yet (same as TikTok).
+5. `fbclid` is already kept in redacted URLs and used for the channel report.
+
 ## Microsoft Clarity
 
 - Settings → Masking: **Strict**.
@@ -214,11 +267,11 @@ Then submit `https://www.parkvegawaterpark.com/sitemap.xml`.
   first-party, 12 months, `SameSite=Lax`.
 - "Reject all" and "Accept all" are equally prominent; "Cookie settings" in the
   footer reopens the choice. Withdrawing consent deletes `_ga*`, `_gid`,
-  `_gat*`, `_clck`, `_clsk`, `pv_ft`, `pv_lt` (and `_gcl_*` for
-  advertising) and reloads the page.
+  `_gat*`, `_clck`, `_clsk`, `pv_ft`, `pv_lt` (and `_gcl_*`, `_ttp`,
+  `_tt_enable_cookie`, `ttcsid*`, `_fbp`, `_fbc` for advertising) and reloads the page.
 - Raise `NEXT_PUBLIC_CONSENT_VERSION` to ask everyone again.
-- The site still needs a written privacy and cookie notice page; the banner
-  should link to it once it exists.
+- The privacy policy is at `/privacy-policy`
+  (`src/app/(public)/privacy-policy/page.tsx`); the banner and footer link to it.
 
 ## Checking it works
 

@@ -21,7 +21,7 @@ export const CONSENT_VERSION = process.env.NEXT_PUBLIC_CONSENT_VERSION || "1";
 export type ConsentChoice = {
   /** GA4 and Clarity: visits, pages and how the site is used. */
   analytics: boolean;
-  /** Google Ads: measuring which adverts lead to bookings, and remarketing. */
+  /** Google Ads, the TikTok Pixel and the Meta Pixel: measuring which adverts lead to bookings, and remarketing. */
   marketing: boolean;
 };
 
@@ -30,7 +30,7 @@ export type StoredConsent = ConsentChoice & { version: string; decidedAt: number
 /** Cookies each category sets on our domain, removed when consent is withdrawn. */
 export const CATEGORY_COOKIES: Record<keyof ConsentChoice, readonly RegExp[]> = {
   analytics: [/^_ga$/, /^_ga_/, /^_gid$/, /^_gat/, /^_clck$/, /^_clsk$/, /^pv_ft$/, /^pv_lt$/],
-  marketing: [/^_gcl_/],
+  marketing: [/^_gcl_/, /^_ttp$/, /^_tt_enable_cookie$/, /^ttcsid/, /^_fbp$/, /^_fbc$/],
 };
 
 export function parseConsent(raw: string | undefined | null): StoredConsent | null {

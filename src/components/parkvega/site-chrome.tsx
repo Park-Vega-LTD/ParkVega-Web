@@ -450,6 +450,9 @@ export function SiteFooter() {
       </div>
       <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center gap-2 border-t border-white/15 pt-8 text-center text-sm uppercase tracking-wider text-hero-foreground/70">
         <p>Copyright © {new Date().getFullYear()} Park Vega. All rights reserved.</p>
+        <Link href="/privacy-policy" className="text-xs normal-case tracking-normal text-hero-foreground/70 underline-offset-4 hover:text-hero-foreground hover:underline">
+          Privacy Policy
+        </Link>
         <CookieSettingsButton className="text-xs normal-case tracking-normal text-hero-foreground/70 underline-offset-4 hover:text-hero-foreground hover:underline" />
       </div>
     </div>

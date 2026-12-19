@@ -97,7 +97,7 @@ export const DEFAULT_HOME_BLOCKS: HomeBlocks = {
     price_title: "Ticket prices",
     prices: [
       { label: "Adults & kids over 150cm", value: "From {from_price}" },
-      { label: "Kids 90cm – 150cm", value: "Child rate" },
+      { label: "Kids 90cm – 150cm", value: "₦15,000" },
       { label: "Kids under 90cm", value: "Free" },
       { label: "Private cabana · seats 12", value: "Book ahead" },
     ],

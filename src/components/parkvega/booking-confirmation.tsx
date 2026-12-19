@@ -27,7 +27,7 @@ import { useEffect, useRef, useState } from "react";
 import { WhatsAppButton } from "@/components/parkvega/whatsapp-button";
 import { Button } from "@/components/ui/button";
 import { clientFetch } from "@/lib/api.client";
-import { track } from "@/lib/analytics/events";
+import { track, trackPurchaseOnce, type AnalyticsEvent } from "@/lib/analytics/events";
 import { CANCEL_CUTOFF_HOURS, slotLabel } from "@/lib/food-preorder";
 import { MAPS_URL, OPEN_DAYS_LONG, OPEN_HOURS } from "@/lib/site";
 import { formatNaira } from "@/lib/utils";
@@ -250,6 +250,46 @@ function StatusBanner({ booking, onPay, paying, payError, paymentFailed, timedOu
   }
 }
 
+/** Query parameters the payment gateways add on the way back to this page. */
+const GATEWAY_RETURN_PARAMS = ["tx_ref", "reference", "trxref", "transaction_id", "status", "payment"];
+
+function cameFromGateway(params: URLSearchParams): boolean {
+  return params.has("tx_ref") || params.has("reference") || params.has("trxref");
+}
+
+/** The booking as a GA4 `purchase` (tickets per category, food and cabanas). */
+function purchaseEvent(booking: Booking): Extract<AnalyticsEvent, { name: "purchase" }> {
+  const ticketName = booking.ticket_name ?? "Day ticket";
+  const items: Extract<AnalyticsEvent, { name: "purchase" }>["items"] = (
+    [
+      ["standard", booking.standard],
+      ["junior", booking.junior],
+      ["toddler", booking.toddler],
+    ] as const
+  )
+    .filter(([, quantity]) => (quantity ?? 0) > 0)
+    .map(([variant, quantity]) => ({
+      item_id: booking.ticket_product_id,
+      item_name: ticketName,
+      item_category: "Ticket" as const,
+      item_variant: variant,
+      quantity,
+    }));
+  for (const food of booking.food_order?.items ?? []) {
+    items.push({ item_id: food.name, item_name: food.name, item_category: "Food", price: food.unit_price, quantity: food.quantity });
+  }
+  if ((booking.cabanas ?? 0) > 0) {
+    items.push({ item_id: "cabana", item_name: "Private cabana", item_category: "Ticket", quantity: booking.cabanas ?? 0 });
+  }
+  return {
+    name: "purchase",
+    transaction_id: booking.id,
+    value: booking.total,
+    visit_date: booking.visit_date.slice(0, 10),
+    items,
+  };
+}
+
 /** Payment started and not yet settled or failed: keep checking. */
 function isAwaitingPayment(booking: Booking | undefined): boolean {
   return booking?.status === "pending_payment" && booking.state !== "PAYMENT_FAILED";
@@ -331,8 +371,8 @@ export function BookingConfirmation({ code }: { code: string }) {
   });
 
   // Analytics: the visitor is back from the payment page (the gateway adds
-  // tx_ref / reference to the URL). Not a purchase; the API reports that once
-  // the provider has confirmed the money.
+  // tx_ref / reference to the URL). Not a purchase: that is sent below once
+  // the booking is paid.
   const returnTracked = useRef(false);
   useEffect(() => {
     if (!booking || returnTracked.current) return;
@@ -351,6 +391,23 @@ export function BookingConfirmation({ code }: { code: string }) {
             : "other",
     });
   }, [booking, paid]);
+
+  // Analytics: `purchase`, once, when the payment is confirmed (status paid),
+  // never on the Pay button. Only on the return from the gateway, so opening
+  // the confirmation link later from WhatsApp or email doesn't count it, and
+  // trackPurchaseOnce remembers the booking so a refresh can't send it again.
+  // The gateway parameters are then removed from the address as a second guard.
+  const purchaseTracked = useRef(false);
+  useEffect(() => {
+    if (!booking || booking.status !== "paid" || purchaseTracked.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!cameFromGateway(params)) return;
+    purchaseTracked.current = true;
+    trackPurchaseOnce(purchaseEvent(booking));
+    for (const name of GATEWAY_RETURN_PARAMS) params.delete(name);
+    const query = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, [booking]);
 
   async function payNow() {
     if (!booking) return;

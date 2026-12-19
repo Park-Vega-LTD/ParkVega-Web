@@ -130,7 +130,7 @@ export default async function PlanYourVisitPage() {
   const priced = productPriceRows(products, today);
   const fallbackRows: PriceRow[] = [
     { who: CATEGORY_LABEL.ADULT, price: `From ${formatNaira(fromPrice)}` },
-    { who: CATEGORY_LABEL.CHILD, price: "Child rate" },
+    { who: CATEGORY_LABEL.CHILD, price: formatNaira(15000) },
     { who: CATEGORY_LABEL.INFANT, price: "Free" },
   ];
 

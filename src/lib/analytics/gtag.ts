@@ -10,6 +10,8 @@ declare global {
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
     clarity?: ((...args: unknown[]) => void) & { q?: unknown[] };
+    ttq?: { page: () => void; track: (event: string, params?: Record<string, unknown>) => void };
+    fbq?: (...args: unknown[]) => void;
   }
 }
 

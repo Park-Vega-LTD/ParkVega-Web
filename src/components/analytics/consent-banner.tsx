@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Cookie } from "lucide-react";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -10,12 +11,18 @@ import type { ConsentChoice } from "@/lib/analytics/consent";
 import { useConsent } from "./consent-provider";
 
 /**
- * Ad measurement is only offered once Google Ads is configured, so visitors
- * are never asked to allow something the site does not use. When the Google
- * Ads id is first set, raise NEXT_PUBLIC_CONSENT_VERSION so everyone is asked
- * again with the new option. The site uses no Meta (Facebook) Pixel.
+ * Ad measurement is only offered once Google Ads, TikTok or Meta is
+ * configured, so visitors are never asked to allow something the site does
+ * not use. When an ad platform is first added, raise
+ * NEXT_PUBLIC_CONSENT_VERSION so everyone is asked again with the new option.
  */
-const MARKETING_IN_USE = /^AW-\d+$/.test(process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? "");
+const AD_PLATFORMS = [
+  /^AW-\d+$/.test(process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? "") ? "Google Ads" : null,
+  /^[A-Z0-9]{10,32}$/.test(process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID ?? "") ? "TikTok" : null,
+  /^\d{10,20}$/.test(process.env.NEXT_PUBLIC_META_PIXEL_ID ?? "") ? "Meta (Facebook and Instagram)" : null,
+].filter((name): name is string => name !== null);
+const AD_PLATFORM_NAMES = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(AD_PLATFORMS);
+const MARKETING_IN_USE = AD_PLATFORMS.length > 0;
 
 /**
  * Cookie choice panel. Shown until the visitor decides, and again from the
@@ -57,9 +64,15 @@ function ConsentPanel() {
           <p id="consent-description" className="mt-2 text-sm text-muted-foreground">
             We use essential cookies to run bookings and sign-in. With your permission we also use
             analytics (Google Analytics and Microsoft Clarity) to see which pages help families plan a
-            visit, so we can improve the site. We never send your name, phone number, email or booking
+            visit, so we can improve the site
+            {MARKETING_IN_USE ? `, and advertising cookies (${AD_PLATFORM_NAMES}) to see which adverts work` : ""}
+            . We never send your name, phone number, email or booking
             code to these services. You can change your choice any time from &ldquo;Cookie settings&rdquo;
-            at the bottom of every page.
+            at the bottom of every page. Read our{" "}
+            <Link href="/privacy-policy" className="font-semibold text-foreground underline underline-offset-2">
+              Privacy Policy
+            </Link>
+            .
           </p>
         </div>
       </div>
@@ -84,7 +97,7 @@ function ConsentPanel() {
             <CategoryRow
               id="consent-marketing"
               title="Advertising"
-              description="Lets Google Ads measure which adverts lead to bookings and show our adverts to past visitors."
+              description={`Lets ${AD_PLATFORM_NAMES} measure which adverts lead to bookings and show our adverts to past visitors.`}
               checked={draft.marketing}
               onChange={(marketing) => setDraft((d) => ({ ...d, marketing }))}
             />
