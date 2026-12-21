@@ -1,16 +1,17 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
+import { useNextPath } from "@/hooks/use-next-path";
 import { SESSION_KEY } from "@/hooks/use-session";
 import { clientFetch } from "@/lib/api.client";
-import { nextQuery, safeNextPath } from "@/lib/auth-redirect";
+import { nextQuery } from "@/lib/auth-redirect";
 import type { User } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,10 +41,11 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-function LoginFormInner() {
+export function LoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const searchParams = useSearchParams();
+  // Where to return after login, e.g. the booking or food order page.
+  const next = useNextPath();
   const [formError, setFormError] = useState<string | null>(null);
 
   const form = useForm<LoginFormValues>({
@@ -66,8 +68,7 @@ function LoginFormInner() {
       // The header reads the cached session; without this it says "Sign in" for up to a minute.
       queryClient.setQueryData(SESSION_KEY, user);
 
-      const next = searchParams.get("next");
-      router.push(safeNextPath(next));
+      router.push(next);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
 
@@ -154,21 +155,10 @@ function LoginFormInner() {
 
       <p className="text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}
-        <Link href={`/register${nextQuery(safeNextPath(searchParams.get("next")))}`} className="font-medium text-primary-ink underline-offset-4 hover:underline">
+        <Link href={`/register${nextQuery(next)}`} className="font-medium text-primary-ink underline-offset-4 hover:underline">
           Create one
         </Link>
       </p>
     </div>
-  );
-}
-
-/**
- * `useSearchParams()` must be wrapped in a Suspense boundary in Next.js 15.
- */
-export function LoginForm() {
-  return (
-    <Suspense fallback={null}>
-      <LoginFormInner />
-    </Suspense>
   );
 }

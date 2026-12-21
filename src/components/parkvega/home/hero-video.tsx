@@ -36,10 +36,20 @@ export function HeroVideo({ src }: { src: string }) {
     const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
     const slowNetwork = connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? "");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Defer by a frame so mounting the video never competes with first paint.
     if (slowNetwork || reducedMotion) return;
-    const id = requestAnimationFrame(() => setVideoSrc(sizedVideoUrl(src)));
-    return () => cancelAnimationFrame(id);
+    // Wait for the page's `load` event, i.e. until the poster photo has
+    // downloaded: on a slow phone connection the 1.5 MB video would otherwise
+    // share the bandwidth and hold back the photo the page is judged on (LCP).
+    let timer = 0;
+    const start = () => {
+      timer = window.setTimeout(() => setVideoSrc(sizedVideoUrl(src)));
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => {
+      window.removeEventListener("load", start);
+      window.clearTimeout(timer);
+    };
   }, [src]);
 
   if (!videoSrc) return null;

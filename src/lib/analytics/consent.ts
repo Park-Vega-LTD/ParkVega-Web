@@ -30,7 +30,7 @@ export type StoredConsent = ConsentChoice & { version: string; decidedAt: number
 /** Cookies each category sets on our domain, removed when consent is withdrawn. */
 export const CATEGORY_COOKIES: Record<keyof ConsentChoice, readonly RegExp[]> = {
   analytics: [/^_ga$/, /^_ga_/, /^_gid$/, /^_gat/, /^_clck$/, /^_clsk$/, /^pv_ft$/, /^pv_lt$/],
-  marketing: [/^_gcl_/, /^_ttp$/, /^_tt_enable_cookie$/, /^ttcsid/, /^_fbp$/, /^_fbc$/],
+  marketing: [/^_gcl_/, /^_ttp$/, /^_tt_enable_cookie$/, /^ttcsid/, /^pv_ttclid$/, /^_fbp$/, /^_fbc$/],
 };
 
 export function parseConsent(raw: string | undefined | null): StoredConsent | null {

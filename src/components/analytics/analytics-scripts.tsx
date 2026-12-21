@@ -4,7 +4,7 @@ import * as React from "react";
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 
-import { persistAttribution, recordLanding } from "@/lib/analytics/attribution";
+import { persistAdClickIds, persistAttribution, recordLanding } from "@/lib/analytics/attribution";
 import { gtag, pushDataLayer } from "@/lib/analytics/gtag";
 import { isPrivatePath, redactPath, redactReferrer, redactUrl } from "@/lib/analytics/privacy";
 import { ContactClickTracker } from "./contact-click-tracker";
@@ -50,6 +50,9 @@ export function AnalyticsScripts() {
   React.useEffect(() => {
     if (consent?.analytics) persistAttribution();
   }, [consent?.analytics]);
+  React.useEffect(() => {
+    if (consent?.marketing) persistAdClickIds();
+  }, [consent?.marketing]);
 
   return (
     <>

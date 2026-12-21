@@ -1,11 +1,12 @@
 /**
  * The analytics context sent to the API with a new booking, so the API can
- * report the verified purchase to GA4 against this visitor's session.
- * Contains no personal details; GA ids are only included with analytics
- * consent, and the API drops them otherwise too.
+ * report the verified purchase to GA4 against this visitor's session, and to
+ * TikTok against the ad click. Contains no personal details. GA ids are only
+ * included with analytics consent and TikTok ids and the user agent only
+ * with advertising consent; the API drops them otherwise too.
  */
 
-import { currentTouches, type Touch } from "./attribution";
+import { currentTouches, currentTtclid, type Touch } from "./attribution";
 import { readConsentCookie } from "./consent";
 
 export type BookingTracking = {
@@ -13,6 +14,11 @@ export type BookingTracking = {
   consent_marketing: boolean;
   ga_client_id?: string;
   ga_session_id?: string;
+  /** TikTok browser id, the `_ttp` cookie. */
+  ttp?: string;
+  /** TikTok ad click id. */
+  ttclid?: string;
+  user_agent?: string;
   device_category?: "mobile" | "tablet" | "desktop";
   first_touch?: Touch;
   last_touch?: Touch;
@@ -71,6 +77,14 @@ export function bookingTracking(): BookingTracking {
     if (clientId) tracking.ga_client_id = clientId;
     if (sessionId) tracking.ga_session_id = sessionId;
     Object.assign(tracking, currentTouches());
+  }
+  if (tracking.consent_marketing) {
+    // Formats the API accepts; anything odd is left out rather than failing the booking.
+    const ttp = cookie("_ttp");
+    if (ttp && /^[\w.-]{1,100}$/.test(ttp)) tracking.ttp = ttp;
+    const ttclid = currentTtclid();
+    if (ttclid) tracking.ttclid = ttclid;
+    tracking.user_agent = navigator.userAgent.slice(0, 500);
   }
   return tracking;
 }

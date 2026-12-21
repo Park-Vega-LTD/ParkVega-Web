@@ -35,6 +35,7 @@ import { availableSlots, CANCEL_CUTOFF_HOURS, slotLabel } from "@/lib/food-preor
 import { CABANA_PRICE } from "@/lib/cabana";
 import type { FoodAddOn, GuestDetails, TicketSelection } from "./types";
 import { itemsCount, itemsValue, ticketItems, track } from "@/lib/analytics/events";
+import { bookingTracking, type BookingTracking } from "@/lib/analytics/tracking-context";
 
 /** Fallback shown when the REST API returns no usable error message (Req 6.6). */
 const GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
@@ -69,6 +70,8 @@ interface CreateBookingPayload {
   food_notes?: string;
   /** Private cabanas for the visit day; priced by the backend. */
   cabanas?: number;
+  /** Analytics context (consent, GA and TikTok ids); no personal details. */
+  tracking?: BookingTracking;
 }
 
 /** Response from POST /api/payments/initiate. */
@@ -179,6 +182,7 @@ export function CheckoutStep({
             }
           : {}),
         ...(cabanas > 0 ? { cabanas } : {}),
+        tracking: bookingTracking(),
       };
 
       let booking: Booking;

@@ -65,9 +65,12 @@ export default async function TicketsPage() {
           </h1>
         </div>
 
+        {/* The placeholder keeps the booking form's height (about 620px on
+            desktop, 720px on phones) so the group section below doesn't jump
+            when the form arrives. */}
         <Suspense
           fallback={
-            <p className="text-center text-sm text-muted-foreground">
+            <p className="flex min-h-[45rem] items-start justify-center pt-10 text-sm text-muted-foreground sm:min-h-[39rem]">
               Loading booking…
             </p>
           }

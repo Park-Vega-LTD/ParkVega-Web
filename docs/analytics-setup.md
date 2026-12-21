@@ -220,10 +220,41 @@ private pages (TikTok reads the raw page URL).
    `_tt_enable_cookie` and `ttcsid*`.
 3. **Do not paste TikTok's base code into GTM or the page head** as well: it
    would load without consent and count every page twice.
-4. Purchases are not sent to TikTok yet. When they are, send them only once
-   the payment is confirmed, as for Google Ads.
-5. TikTok's `ttclid` is already kept in redacted URLs and used for the
-   "Where bookings come from" channel report.
+4. Purchases are sent by the API, not the pixel (see "TikTok purchases"
+   below). The pixel never runs on `/booking`, so there is no browser
+   purchase to de-duplicate against.
+5. TikTok's `ttclid` is kept in redacted URLs and used for the
+   "Where bookings come from" channel report, and (with advertising consent)
+   in the `pv_ttclid` cookie for 28 days for purchase matching.
+
+### TikTok purchases (server-side, Events API)
+
+Ticket purchases reach TikTok only after Flutterwave confirms the money, from
+the API (`park-vega-services`, `src/modules/analytics/tiktok-events-api.ts`),
+through the same `conversion_dispatches` queue as GA4: one row per paid
+booking, sent once, retried every 5 minutes, expired after 7 days.
+
+- What the site sends with a booking, **only if the visitor allowed
+  advertising**: the `_ttp` browser id, the `ttclid` from the ad click
+  (`pv_ttclid`, 28 days) and the browser's user agent. No name, phone or
+  email. The API drops them without advertising consent.
+- What TikTok receives: a `Purchase` event with `event_id` = booking id (not
+  the booking code), the amount paid in NGN, the ticket types and quantities,
+  `page.url` = `<FRONTEND_URL>/tickets`, and the ids above. Bookings without
+  advertising consent, or with neither a `ttclid` nor `_ttp`, are marked
+  `skipped_no_consent`. Refunds are not sent to TikTok.
+- API env: `TIKTOK_PIXEL_ID` (the same pixel code as
+  `NEXT_PUBLIC_TIKTOK_PIXEL_ID`) and `TIKTOK_EVENTS_ACCESS_TOKEN` (TikTok
+  Events Manager → the pixel → Settings → Events API → Generate access
+  token). Leave either empty to send nothing. `ANALYTICS_SERVER_EVENTS_ENABLED=false`
+  stops GA4 and TikTok sends together.
+- Testing: set `TIKTOK_TEST_EVENT_CODE` (Events Manager → the pixel → Test
+  events) on a test API, make a paid booking after allowing advertising, and
+  the `Purchase` shows under Test events. Remove the code afterwards.
+- Run the API migration (`TiktokConversionIds`) and **deploy the API before
+  the site**: the API rejects booking fields it does not know, so a site
+  sending `ttp` / `ttclid` to an older API would fail checkout.
+- In TikTok Ads Manager, optimise campaigns for the pixel's `Purchase` event.
 
 ## Meta (Facebook) Pixel
 
@@ -241,6 +272,68 @@ Same rules as the TikTok Pixel: loaded by the site, not GTM.
 3. Do not paste Meta's base code into GTM or the page head as well.
 4. Purchases are not sent to Meta yet (same as TikTok).
 5. `fbclid` is already kept in redacted URLs and used for the channel report.
+
+## Website traffic in the admin dashboard (Cloudflare + Search Console)
+
+The admin Analytics page has a **Website traffic** card fed by a daily import
+in the API (`park-vega-services`, `src/modules/analytics/site-traffic.service.ts`)
+into the `site_traffic_daily` table. It runs 2 minutes after start-up, then
+every 6 hours, and from the card's **Refresh now** button. Each source shows
+when it last imported and, if the last run failed, Cloudflare's or Google's
+own error message. These are traffic counts, kept apart from the verified
+money figures.
+
+### Cloudflare Web Analytics (visits, every visitor)
+
+The site is proxied through Cloudflare, so Web Analytics needs no code on the
+site: Cloudflare adds its beacon to each page and it reports to
+`/cdn-cgi/rum` on our own domain. The beacon uses no cookies or browser
+storage, so it counts every visitor without consent and is not part of the
+cookie banner. Bots are excluded.
+
+1. Cloudflare dashboard → Analytics & Logs → **Web Analytics** → add the
+   site (automatic setup). Pick "Enable, excluding visitor data in the EU"
+   only if needed; Nigerian visitors are counted either way.
+2. **Site tag**: Web Analytics → the site → Manage site: the 32-character
+   site tag (not the snippet's token, if they differ).
+3. **API token**: My Profile → API Tokens → Create Token → Custom → Account →
+   **Account Analytics → Read**, limited to the Park Vega account.
+4. **Account ID**: the account's overview page (32 characters).
+5. API env: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+   `CLOUDFLARE_WEB_ANALYTICS_SITE_TAG`. Run the `SiteTrafficDaily` migration.
+
+The first import reads the last 30 days, one day per query (WAT park days, so
+they line up with bookings); later imports re-read the last 7. For each day
+the top 50 pages, referring sites, countries and device types are kept.
+Figures are sampled by Cloudflare on busy days (estimates, typically very
+close).
+
+**First run check:** the query field names (`rumPageloadEventsAdaptiveGroups`,
+`sum { visits }`, `requestPath`, `refererHost`, `countryName`, `deviceType`,
+filters `siteTag` and `bot`) are not in Cloudflare's published docs. If the
+card shows a Cloudflare error naming a field, Cloudflare's GraphQL explorer
+(dashboard → the account → Analytics → GraphQL API, or the GraphiQL link in
+their docs) lists the right name, and it is a one-line change in
+`cloudflare-web-analytics.ts`.
+
+### Google Search Console (clicks from Google search)
+
+1. Google Cloud console → a project → enable the **Google Search Console
+   API** → IAM → Service accounts → create one → Keys → add a JSON key. Put
+   the file on the API server.
+2. Search Console → the Park Vega property → Settings → **Users and
+   permissions** → Add user → the service account's email → **Restricted**.
+3. API env: `GSC_SITE_URL` exactly as Search Console names the property
+   (`sc-domain:parkvegawaterpark.com` for a domain property, or
+   `https://www.parkvegawaterpark.com/` for a URL-prefix one) and
+   `GSC_SERVICE_ACCOUNT_KEY_FILE` (the JSON key's path).
+
+The first import reads about 16 months; later imports re-read the last 10
+days, because Google's figures arrive 2–3 days late and are revised. Days are
+Google's (Pacific time). Per day the total plus the top 50 searches and pages
+are kept; the average position is weighted by impressions.
+
+`TRAFFIC_SYNC_ENABLED=false` stops both imports.
 
 ## Microsoft Clarity
 

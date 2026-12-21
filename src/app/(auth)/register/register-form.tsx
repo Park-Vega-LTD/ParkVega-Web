@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,9 +10,10 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Check, CircleAlert, Eye, EyeOff, Loader2 } from "lucide-react";
 
+import { useNextPath } from "@/hooks/use-next-path";
 import { SESSION_KEY } from "@/hooks/use-session";
 import { clientFetch } from "@/lib/api.client";
-import { nextQuery, safeNextPath } from "@/lib/auth-redirect";
+import { nextQuery } from "@/lib/auth-redirect";
 import { normalizeNgPhone } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -71,7 +72,7 @@ export function RegisterForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   // Where to return after sign-up, e.g. the food order or a booking form.
-  const next = safeNextPath(useSearchParams().get("next"));
+  const next = useNextPath();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 

@@ -146,6 +146,8 @@ function writeCookie(name: string, touch: Touch, days: number) {
 /** This page load's touch, held in memory until the visitor allows analytics. */
 let landing: { touch: Touch; isNew: boolean } | null = null;
 let landingRecorded = false;
+/** A TikTok ad click id from this page load, held until the visitor allows advertising. */
+let landingTtclid: string | null = null;
 
 /** Call once when the site first loads in a tab. */
 export function recordLanding() {
@@ -156,7 +158,10 @@ export function recordLanding() {
   } catch {
     landing = null;
   }
+  const click = landing?.touch.click_id_type === "ttclid" ? landing.touch.click_id : undefined;
+  landingTtclid = click && TTCLID_PATTERN.test(click) ? click : null;
   persistAttribution();
+  persistAdClickIds();
 }
 
 /** Writes the touches to cookies if analytics is allowed. Safe to call often. */
@@ -166,6 +171,39 @@ export function persistAttribution() {
   if (!readCookie(FIRST_TOUCH_COOKIE)) writeCookie(FIRST_TOUCH_COOKIE, landing.touch, FIRST_TOUCH_DAYS);
   if (landing.isNew || !readCookie(LAST_TOUCH_COOKIE)) writeCookie(LAST_TOUCH_COOKIE, landing.touch, LAST_TOUCH_DAYS);
   landing = null; // stored; later pages in this tab are not new arrivals
+}
+
+// ---------------------------------------------------------------------------
+// Ad click ids (only with advertising consent)
+// ---------------------------------------------------------------------------
+
+/**
+ * TikTok's ad click id, kept so a purchase made days after the ad click can
+ * still be credited to it (server-side, see tracking-context.ts). TikTok's
+ * longest click attribution window is 28 days. Deleted with the other
+ * advertising cookies when the visitor withdraws (consent.ts).
+ */
+export const TTCLID_COOKIE = "pv_ttclid";
+const TTCLID_DAYS = 28;
+/** The format the API accepts; anything else is dropped rather than failing a booking. */
+export const TTCLID_PATTERN = /^[\w.-]{1,255}$/;
+
+/** Stores a TikTok click id from this visit if advertising is allowed. Safe to call often. */
+export function persistAdClickIds() {
+  if (typeof window === "undefined" || !landingTtclid) return;
+  if (readConsentCookie()?.marketing !== true) return;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${TTCLID_COOKIE}=${encodeURIComponent(landingTtclid)}; Path=/; Max-Age=${TTCLID_DAYS * 86_400}; SameSite=Lax${secure}`;
+  landingTtclid = null;
+}
+
+/** The latest TikTok click id, or nothing without advertising consent. */
+export function currentTtclid(): string | undefined {
+  if (typeof window === "undefined" || readConsentCookie()?.marketing !== true) return undefined;
+  persistAdClickIds();
+  const entry = document.cookie.split("; ").find((part) => part.startsWith(`${TTCLID_COOKIE}=`));
+  const value = entry ? decodeURIComponent(entry.slice(TTCLID_COOKIE.length + 1)) : "";
+  return TTCLID_PATTERN.test(value) ? value : undefined;
 }
 
 /** The touches to send with a booking or lead, or nothing without consent. */
