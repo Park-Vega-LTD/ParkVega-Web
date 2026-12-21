@@ -60,6 +60,11 @@ const nextConfig: NextConfig = {
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // The hero photo (the home page's LCP) and most photos come from
+          // Cloudinary. With Cloudflare's Early Hints on, this is sent as a 103
+          // before the page itself, so the browser opens that connection while
+          // still waiting for the HTML (about three round trips saved on phones).
+          { key: "Link", value: "<https://res.cloudinary.com>; rel=preconnect" },
         ],
       },
     ];

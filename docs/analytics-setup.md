@@ -375,3 +375,44 @@ Then submit `https://www.parkvegawaterpark.com/sitemap.xml`.
    `pv_page_view` fires with `page_location` redacted.
 4. Open `/booking/ANYCODE?tx_ref=x`: GA4 DebugView shows
    `page_location = https://…/booking/[code]` with no query.
+
+## Page speed: first response time (TTFB)
+
+Cloudflare's Web Vitals report (Dec 2026) put the time to first byte at about
+1.5 s for three in four visits. Measured from Nigeria on 21 Dec 2026:
+
+| Path | Time to first byte |
+| --- | --- |
+| Through Cloudflare (today) | 0.77 – 1.24 s |
+| Straight to Vercel | 0.57 – 0.78 s |
+| Cloudflare's own test page, no Vercel | 0.68 s |
+
+Both Cloudflare (free plan) and Vercel answer Nigerian visitors from London or
+Paris, and each round trip there costs about 0.23 s. Most of the wait is that
+distance, so no setting removes it. What helps is cutting round trips:
+
+1. **Early Hints** (Cloudflare → Speed → Optimization → Content Optimization →
+   Early Hints: on). The site sends `Link: <https://res.cloudinary.com>;
+   rel=preconnect` (in `next.config.ts`); Cloudflare then replies with that hint
+   at once, so the phone connects to Cloudinary, where the hero photo lives,
+   while it waits for the page.
+2. **HTTP/3** is already on. Also turn on **0-RTT Connection Resumption**
+   (Speed → Optimization → Protocol Optimization), which saves a round trip for
+   returning visitors.
+3. **Vercel function region** (Vercel → Project → Settings → Functions →
+   Region). It is the default, Washington DC (`iad1`). Cached pages don't use
+   it, but booking, ticket and account pages, and page refreshes, call the API
+   from there. Pick the Vercel region nearest the API server: on the server,
+   `curl -s ipinfo.io` shows its country. For a server in Europe, choose
+   London (`lhr1`) or Paris (`cdg1`).
+
+Not recommended:
+
+- **Caching pages at Cloudflare** ("Cache Everything"). Next.js sends different
+  content for the same address (`Vary: rsc, …`) and Cloudflare ignores `Vary`,
+  so visitors could be served raw page data. After a deploy it could also serve
+  pages that point to files that no longer exist.
+- **Turning off Cloudflare's proxy for `www`** would save about 0.2 s, but
+  Early Hints and Cloudflare's protection would go, and Web Analytics would need
+  the manual snippet, under a new site tag (update
+  `CLOUDFLARE_WEB_ANALYTICS_SITE_TAG` on the API).
