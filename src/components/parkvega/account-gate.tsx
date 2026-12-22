@@ -30,13 +30,13 @@ export function SignInPrompt({ title, text, next }: { title: string; text: strin
       </span>
       <h3 className="mt-4 text-xl font-bold">{title}</h3>
       <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">{text}</p>
-      <div className="mt-6 grid gap-2 sm:grid-cols-2">
-        <Button asChild variant="ticket">
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+        <Button asChild variant="ticket" className="whitespace-nowrap sm:grow">
           <Link href={`/login${nextQuery(next)}`}>
             <LogIn className="size-4" aria-hidden="true" /> Log in
           </Link>
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="whitespace-nowrap sm:grow">
           <Link href={`/register${nextQuery(next)}`}>
             <UserPlus className="size-4" aria-hidden="true" /> Create account
           </Link>

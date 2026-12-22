@@ -1,9 +1,9 @@
 /**
  * The analytics context sent to the API with a new booking, so the API can
  * report the verified purchase to GA4 against this visitor's session, and to
- * TikTok against the ad click. Contains no personal details. GA ids are only
- * included with analytics consent and TikTok ids and the user agent only
- * with advertising consent; the API drops them otherwise too.
+ * TikTok and Meta against the ad click. Contains no personal details. GA ids
+ * are only included with analytics consent, and TikTok and Meta ids and the
+ * user agent only with advertising consent; the API drops them otherwise too.
  */
 
 import { currentTouches, currentTtclid, type Touch } from "./attribution";
@@ -18,6 +18,10 @@ export type BookingTracking = {
   ttp?: string;
   /** TikTok ad click id. */
   ttclid?: string;
+  /** Meta browser id, the `_fbp` cookie. */
+  fbp?: string;
+  /** Meta ad click id, the `_fbc` cookie the pixel sets after an ad click. */
+  fbc?: string;
   user_agent?: string;
   device_category?: "mobile" | "tablet" | "desktop";
   first_touch?: Touch;
@@ -84,6 +88,10 @@ export function bookingTracking(): BookingTracking {
     if (ttp && /^[\w.-]{1,100}$/.test(ttp)) tracking.ttp = ttp;
     const ttclid = currentTtclid();
     if (ttclid) tracking.ttclid = ttclid;
+    const fbp = cookie("_fbp");
+    if (fbp && /^fb\.\d\.\d{1,20}\.[\w.-]{1,70}$/.test(fbp)) tracking.fbp = fbp;
+    const fbc = cookie("_fbc");
+    if (fbc && /^fb\.\d\.\d{1,20}\.[\w.-]{1,220}$/.test(fbc)) tracking.fbc = fbc;
     tracking.user_agent = navigator.userAgent.slice(0, 500);
   }
   return tracking;

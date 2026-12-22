@@ -150,6 +150,16 @@ export function LoginForm() {
               {formError}
             </p>
           ) : null}
+
+          {/* The API gives the same 401 for an unknown email and a wrong password, so offer sign-up for both. */}
+          {formError === INCORRECT_CREDENTIALS_MESSAGE ? (
+            <div className="space-y-3 rounded-xl border border-border bg-muted p-4 text-center">
+              <p className="text-sm font-medium">New to Park Vega? You need an account before you can sign in.</p>
+              <Button asChild variant="outline" className="w-full">
+                <Link href={`/register${nextQuery(next)}`}>Create an account</Link>
+              </Button>
+            </div>
+          ) : null}
         </form>
       </Form>
 

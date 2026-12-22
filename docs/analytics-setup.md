@@ -247,7 +247,7 @@ booking, sent once, retried every 5 minutes, expired after 7 days.
   `NEXT_PUBLIC_TIKTOK_PIXEL_ID`) and `TIKTOK_EVENTS_ACCESS_TOKEN` (TikTok
   Events Manager → the pixel → Settings → Events API → Generate access
   token). Leave either empty to send nothing. `ANALYTICS_SERVER_EVENTS_ENABLED=false`
-  stops GA4 and TikTok sends together.
+  stops GA4, TikTok and Meta sends together.
 - Testing: set `TIKTOK_TEST_EVENT_CODE` (Events Manager → the pixel → Test
   events) on a test API, make a paid booking after allowing advertising, and
   the `Purchase` shows under Test events. Remove the code afterwards.
@@ -270,8 +270,31 @@ Same rules as the TikTok Pixel: loaded by the site, not GTM.
    into one reloads the page without it. Withdrawing advertising deletes
    `_fbp` and `_fbc`.
 3. Do not paste Meta's base code into GTM or the page head as well.
-4. Purchases are not sent to Meta yet (same as TikTok).
+4. Purchases are sent by the API, not the pixel (see "Meta purchases" below).
 5. `fbclid` is already kept in redacted URLs and used for the channel report.
+
+### Meta purchases (server-side, Conversions API)
+
+Works like "TikTok purchases" above: one `Purchase` per paid booking, sent by
+the API (`src/modules/analytics/meta-conversions-api.ts`) after the payment is
+confirmed, retried every 5 minutes, expired after 7 days. Covers Facebook and
+Instagram adverts.
+
+- What the site sends with a booking, **only if the visitor allowed
+  advertising**: the `_fbp` and `_fbc` cookies and the browser's user agent. No
+  name, phone or email. If there is no `_fbc`, the API builds it from the
+  `fbclid` of the latest ad click when analytics is allowed too.
+- What Meta receives: the booking id (not the booking code), the amount paid in
+  NGN, ticket product ids and quantities, `<FRONTEND_URL>/tickets` as the page,
+  and the ids above. Bookings without advertising consent, or with neither
+  `_fbp` nor `_fbc`, are marked `skipped_no_consent`. Refunds are not sent.
+- API env: `META_PIXEL_ID` (same number as `NEXT_PUBLIC_META_PIXEL_ID`) and
+  `META_CAPI_ACCESS_TOKEN` (Events Manager → the pixel → Settings → Conversions
+  API → Generate access token). Leave either empty to send nothing.
+- Testing: set `META_TEST_EVENT_CODE` (Events Manager → Test events) on a test
+  API, make a paid booking after allowing advertising, then remove the code.
+- No new migration, but **deploy the API before the site**: an older API
+  rejects bookings that carry `fbp` / `fbc`.
 
 ## Website traffic in the admin dashboard (Cloudflare + Search Console)
 
