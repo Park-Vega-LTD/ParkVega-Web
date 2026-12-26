@@ -63,6 +63,8 @@ interface CreateBookingPayload {
     ticket_product_id: string;
     adults: number;
     children: number;
+    /** Toddlers under 90 cm; free. */
+    infants: number;
   }>;
   /** Optional food add-on, picked up on the visit date and paid with the tickets. */
   food_items?: Array<{ menu_item_id: string; restaurant_id: string; quantity: number }>;
@@ -166,9 +168,9 @@ export function CheckoutStep({
         items: selections.map((sel) => ({
           ticket_product_id: sel.productId,
           adults: sel.adultQty,
-          // Toddlers (free, under 90 cm) are grouped with children for the
-          // backend — the backend doesn't have an infants field yet.
-          children: sel.childQty + sel.infantQty,
+          children: sel.childQty,
+          // Sent separately: counted as children they'd be charged the Junior price.
+          infants: sel.infantQty,
         })),
         ...(food && foodLines.length > 0
           ? {

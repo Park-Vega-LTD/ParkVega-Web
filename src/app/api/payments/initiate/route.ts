@@ -81,8 +81,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!apiRes.ok) {
       const errorBody = await apiRes.json().catch(() => ({}))
       const message: string =
-        errorBody.message ?? `Payment initiation failed (${apiRes.status}).`
-      return NextResponse.json({ message }, { status: apiRes.status })
+        errorBody.message ?? "We couldn't start your payment. Please try again in a moment."
+      // Cloudflare replaces 502 and 504 bodies with its own page, which would hide the message.
+      const status = apiRes.status === 502 || apiRes.status === 504 ? 503 : apiRes.status
+      return NextResponse.json({ message }, { status })
     }
 
     // --- 6. Return { authorization_url, payment_id } on success ---

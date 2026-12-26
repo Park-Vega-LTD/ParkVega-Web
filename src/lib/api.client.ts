@@ -31,7 +31,12 @@ export async function clientFetch<T>(
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new ApiError(body.message ?? `Request failed ${res.status}`, res.status, body.errorCode)
+    // No message: the error came from something in front of the API (e.g. Cloudflare), or the API is down.
+    const fallback =
+      res.status >= 500
+        ? 'Something went wrong on our side. Please try again in a moment.'
+        : `Request failed ${res.status}`
+    throw new ApiError(body.message ?? fallback, res.status, body.errorCode)
   }
 
   // 204 responses (logout, staff deactivation) have no body at all.
